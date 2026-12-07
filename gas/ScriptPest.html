@@ -1,0 +1,259 @@
+<script>
+(function () {
+'use strict';
+var A = window.A, S = A.S, esc = A.esc;
+var P = S.pest = { tab: 'inspect', scope: 'B150', planKey: '', ym: '', brush: 'cycle', floor: '', q: '', onlyFound: false, d: null, loc: {}, measures: null, visits: null, trend: null };
+
+/* ---------- shared: drag painting for grids (mouse = drag, touch/keyboard = click) ---------- */
+A.paintReg = function (sel, first, apply) {
+  var drag = null, handled = false;
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    var el = e.target.closest(sel); if (!el || el.classList.contains('ro') || !A.canEdit()) return;
+    var v = first(el); drag = { v: v }; handled = true; apply(el, v); e.preventDefault();
+  });
+  document.addEventListener('pointerover', function (e) { if (!drag) return; var el = e.target.closest(sel); if (el && !el.classList.contains('ro')) apply(el, drag.v); });
+  window.addEventListener('pointerup', function () { drag = null; });
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest(sel); if (!el || el.classList.contains('ro') || !A.canEdit()) return;
+    if (handled) { handled = false; return; }
+    apply(el, first(el));
+  });
+};
+
+/* ---------- action (corrective) modal ---------- */
+A.actionModal = function (r, done) {
+  var methods = S.boot.config.methods, have = A.csv(r.actionMethods);
+  var found = A.PESTS.filter(function (p) { return r[p] === 'P'; }).map(function (p) { return A.PEST[p]; }).join(', ');
+  var body = '<p class="small" style="margin-top:0"><b>' + esc((r.floor ? r.floor + ' ' : '') + r.unitName) + '</b> · ' + A.ym.long(r.ym) + '<br>พบ: <b style="color:var(--red)">' + esc(found || '-') + '</b></p>' +
+    '<label class="f">วิธีการจัดการแก้ไข</label><div class="checks" id="am">' + methods.map(function (m) { return '<label><input type="checkbox" value="' + esc(m) + '"' + (have.indexOf(m) >= 0 ? ' checked' : '') + '>' + esc(m) + '</label>'; }).join('') + '</div>' +
+    '<div class="fg mt"><div class="full"><label class="f">รายละเอียด/หมายเหตุ</label><textarea id="an">' + esc(r.actionNote || '') + '</textarea></div>' +
+    '<div><label class="f">สถานะ</label><select id="as">' + A.opts([['open', 'ค้างดำเนินการ'], ['closed', 'แก้ไขแล้ว'], ['legacy', 'ข้อมูลย้อนหลัง (ไม่ระบุ)']], r.actionStatus || 'open') + '</select></div>' +
+    '<div><label class="f">วันที่ดำเนินการแล้วเสร็จ</label><input type="date" id="ad" value="' + esc(r.closedDate || '') + '"></div></div>';
+  A.modal({ title: 'บันทึกการจัดการแก้ไข', body: body, actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      var m = A.$$('#am input:checked', bk).map(function (i) { return i.value; }).join(',');
+      var st = A.$('#as', bk).value, dt = A.$('#ad', bk).value;
+      if (st === 'closed' && !dt) dt = S.boot.today.iso;
+      var patch = { unitId: r.unitId, actionMethods: m, actionNote: A.$('#an', bk).value, actionStatus: st, closedDate: dt };
+      A.busy(1);
+      A.api('saveInspections', r.planKey, r.ym, [patch]).then(function () { A.busy(-1, true); c(); A.toast('บันทึกแล้ว'); done && done(patch); }, function () { A.busy(-1, false); });
+    } }] });
+};
+
+/* ---------- init helpers ---------- */
+function pickPlan() {
+  var plans = A.plansOf(P.scope); if (!plans.length) return null;
+  var cur = plans.filter(function (p) { return p.planKey === P.planKey; })[0];
+  if (!cur) {
+    var ref = S.boot.latestYM || S.boot.today.ym;
+    cur = plans.filter(function (p) { var d = A.ym.idx(ref) - A.ym.idx(p.startYM); return d >= 0 && d < 12; })[0] || plans[0];
+  }
+  P.planKey = cur.planKey;
+  var months = []; for (var i = 0; i < 12; i++) months.push(A.ym.add(cur.startYM, i));
+  if (months.indexOf(P.ym) < 0) {
+    var ref2 = S.boot.latestYM;
+    P.ym = months.indexOf(ref2) >= 0 ? ref2 : (months.indexOf(S.boot.today.ym) >= 0 ? S.boot.today.ym : months[0]);
+  }
+  return { plan: cur, months: months };
+}
+function toolbar(show) {
+  var pp = pickPlan(), plans = A.plansOf(P.scope);
+  var h = '<div class="row noprint" style="margin-bottom:12px">' + A.scopeSeg('pest.scope', P.scope, false);
+  if (plans.length > 1) h += '<select data-chg="pest.plan" aria-label="แผน">' + A.opts(plans.map(function (p) { return [p.planKey, p.label]; }), P.planKey) + '</select>';
+  if (show.month && pp) h += A.monthSel('pest.ym', pp.months, P.ym);
+  return h + '</div>';
+}
+var TABS = [['measures', 'แผนมาตรการควบคุม (5.4(2))'], ['inspect', 'ผลตรวจร่องรอยรายเดือน (5.4(3))'], ['trend', 'จุดเสี่ยงและแนวโน้ม']];
+function tabs() { return '<div class="tabs noprint" role="tablist">' + TABS.map(function (t) { return '<button role="tab" data-act="pest.tab" data-v="' + t[0] + '" class="' + (P.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+function show(html) { A.setMain('① แผนควบคุมสัตว์พาหะ & ผลตรวจร่องรอย', tabs() + html); }
+
+A.pages.pest = { render: function () { return renderTab(); } };
+function renderTab() {
+  if (!pickPlan()) { show(toolbar({}) + '<div class="empty">ยังไม่มีแผนสำหรับอาคารนี้ — ผู้ดูแลระบบสร้างได้ที่เมนูตั้งค่า</div>'); return Promise.resolve(); }
+  if (P.tab === 'measures') return loadMeasures();
+  if (P.tab === 'trend') return loadTrend();
+  return loadInspect();
+}
+
+/* ================= tab: measures ================= */
+function loadMeasures() {
+  return Promise.all([A.api('getMeasures'), A.api('getSchedule', P.planKey)]).then(function (r) { P.measures = r[0]; P.visits = r[1].visits; drawMeasures(); });
+}
+function drawMeasures() {
+  var list = P.measures.filter(function (m) { return m.scope === P.scope || m.scope === 'ALL'; });
+  var v = (P.visits || []).filter(function (x) { return x.ym === P.ym; })[0];
+  var kind = { prevent: 'วิธีการป้องกัน', eliminate: 'วิธีกำจัด' };
+  var rows = list.map(function (m, i) {
+    var first = i === 0 || list[i - 1].pest !== m.pest;
+    var span = 1; if (first) { for (var k = i + 1; k < list.length && list[k].pest === m.pest; k++) span++; }
+    return '<tr>' + (first ? '<td rowspan="' + span + '" class="b" style="background:#f6f8f1;min-width:110px">' + esc(m.pest) + '</td>' : '') +
+      '<td><div class="b small" style="color:var(--green-d)">' + kind[m.kind] + '</div>' + esc(m.text).replace(/\n/g, '<br>') + '</td><td class="c">' + esc(m.freq) + '</td><td class="c">' + esc(m.responsible) + '</td><td class="c">' + esc(m.doc) + '</td>' +
+      (A.canEdit('pest', P.scope) ? '<td class="noprint" style="white-space:nowrap"><button class="btn sm" data-act="pest.medit" data-id="' + m.id + '">แก้ไข</button> <button class="btn sm danger" data-act="pest.mdel" data-id="' + m.id + '">ลบ</button></td>' : '') + '</tr>';
+  }).join('');
+  var sg = A.signers(P.scope);
+  var dtxt = v && (v.start || v.plannedStart) ? A.fmtRange(v.start || v.plannedStart, v.end || v.plannedEnd) : '.....................';
+  var html = toolbar({ month: true }) +
+    '<div class="card pad">' + A.formHead({ form: 'แบบฟอร์ม 5.4 (2)', title: 'แผนการควบคุมสัตว์พาหะนำเชื้อ ประจำเดือน ' + A.ym.long(P.ym), sub: S.boot.config.orgName + ' · ' + A.division(P.scope) + ' · ' + A.SCOPE[P.scope] }) +
+    '<div class="tblwrap"><table class="t"><thead><tr><th>ชนิดสัตว์พาหะนำเชื้อ</th><th>วิธีการป้องกันและกำจัด</th><th class="c">ความถี่</th><th class="c">ผู้รับผิดชอบ</th><th class="c">เอกสารที่เกี่ยวข้อง</th>' + (A.canEdit('pest', P.scope) ? '<th class="noprint"></th>' : '') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="empty">ยังไม่มีมาตรการ</td></tr>') + '</tbody></table></div>' +
+    '<div class="row mt noprint">' + (A.canEdit('pest', P.scope) ? '<button class="btn pri" data-act="pest.madd">＋ เพิ่มมาตรการ</button>' : '') + '<span class="grow"></span><button class="btn" data-act="pest.print">🖨 พิมพ์แบบฟอร์ม</button></div>' +
+    '<div class="sigs" style="grid-template-columns:repeat(2,1fr)"><div><div>ผู้รับผิดชอบ <b>' + esc((v && v.responsible) || '.....................') + '</b></div><div>วันที่ ' + dtxt + '</div></div><div><div>ทวนสอบโดย <b>' + esc((v && v.verifier) || '.....................') + '</b></div><div>วันที่ ' + dtxt + '</div></div></div>' +
+    (P.scope === 'GEN' ? '<p class="small muted tc">ผู้ให้บริการเข้าพื้นที่ตามแผนรายปี (เมนู 2) · ' + esc((v && v.team) || '') + '</p>' : '') + A.sigBlock(sg || []) + '</div>';
+  show(html);
+}
+function measureModal(m) {
+  m = m || { scope: P.scope, kind: 'prevent', freq: 'รายวัน' };
+  var body = '<div class="fg"><div><label class="f">ชนิดสัตว์พาหะ</label><input type="text" id="mp" value="' + esc(m.pest || '') + '"></div>' +
+    '<div><label class="f">ประเภทวิธีการ</label><select id="mk">' + A.opts([['prevent', 'วิธีการป้องกัน'], ['eliminate', 'วิธีกำจัด']], m.kind) + '</select></div>' +
+    '<div class="full"><label class="f">วิธีการ (พิมพ์ข้อละบรรทัด)</label><textarea id="mt" rows="5">' + esc(m.text || '') + '</textarea></div>' +
+    '<div><label class="f">ความถี่</label><input type="text" id="mf" list="fl" value="' + esc(m.freq || '') + '"><datalist id="fl"><option>รายวัน</option><option>รายสัปดาห์</option><option>รายเดือน</option><option>รายไตรมาส</option><option>รายปี</option></datalist></div>' +
+    '<div><label class="f">ผู้รับผิดชอบ</label><input type="text" id="mr" value="' + esc(m.responsible || '') + '"></div>' +
+    '<div><label class="f">เอกสารที่เกี่ยวข้อง</label><input type="text" id="md" value="' + esc(m.doc || '') + '"></div>' +
+    '<div><label class="f">ใช้กับอาคาร</label><select id="ms">' + A.opts(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }).concat([['ALL', 'ทุกอาคาร']]), m.scope) + '</select></div></div>';
+  A.modal({ title: m.id ? 'แก้ไขมาตรการ' : 'เพิ่มมาตรการ', wide: true, body: body, actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      var o = Object.assign({}, m, { pest: A.$('#mp', bk).value.trim(), kind: A.$('#mk', bk).value, text: A.$('#mt', bk).value.trim(), freq: A.$('#mf', bk).value, responsible: A.$('#mr', bk).value, doc: A.$('#md', bk).value, scope: A.$('#ms', bk).value });
+      A.api('saveMeasure', o).then(function (l) { P.measures = l; c(); drawMeasures(); A.toast('บันทึกแล้ว'); });
+    } }] });
+}
+A.acts['pest.madd'] = function () { measureModal(); };
+A.acts['pest.medit'] = function (el) { measureModal(P.measures.filter(function (m) { return m.id === el.getAttribute('data-id'); })[0]); };
+A.acts['pest.mdel'] = function (el) { A.confirm('ลบมาตรการนี้?', 'ลบ', true).then(function (ok) { if (ok) A.api('deleteMeasure', el.getAttribute('data-id')).then(function (l) { P.measures = l; drawMeasures(); }); }); };
+
+/* ================= tab: inspection ================= */
+var saver = A.makeSaver(function (items) {
+  var by = {};
+  items.forEach(function (it) { var k = it.planKey + '|' + it.ym; (by[k] = by[k] || {})[it.unitId] = it; });
+  return Promise.all(Object.keys(by).map(function (k) { var a = k.split('|'); return A.api('saveInspections', a[0], a[1], Object.keys(by[k]).map(function (u) { return by[k][u]; })); }));
+}, 700);
+function loadInspect() {
+  return A.api('getInspections', P.planKey, P.ym).then(function (d) {
+    P.d = d; P.loc = {};
+    d.units.forEach(function (u) { var r = d.rows[u.id] || {}; P.loc[u.id] = { rat: r.rat || '', roach: r.roach || '', termite: r.termite || '', ant: r.ant || '', actionMethods: r.actionMethods || '', actionNote: r.actionNote || '', actionStatus: r.actionStatus || '', closedDate: r.closedDate || '' }; });
+    drawInspect();
+  });
+}
+function hasP(l) { return A.PESTS.some(function (p) { return l[p] === 'P'; }); }
+function visibleUnits() {
+  var q = P.q.trim().toLowerCase();
+  return P.d.units.filter(function (u) {
+    if (P.floor && u.floor !== P.floor) return false;
+    if (q && (u.name + ' ' + u.floor).toLowerCase().indexOf(q) < 0) return false;
+    if (P.onlyFound && !hasP(P.loc[u.id])) return false;
+    return true;
+  });
+}
+function actionCell(u) {
+  var l = P.loc[u.id];
+  if (!hasP(l)) return '<td class="txt" data-aid="' + u.id + '"></td>';
+  var st = l.actionStatus || 'open', chips = A.csv(l.actionMethods).map(function (m) { return '<span class="chip t">' + esc(m) + '</span>'; }).join(' ');
+  var lab = st === 'closed' ? '<span class="chip g">แก้ไขแล้ว</span>' : st === 'legacy' ? '<span class="chip n">ข้อมูลย้อนหลัง</span>' : '<span class="chip r">รอดำเนินการ</span>';
+  return '<td class="txt" data-aid="' + u.id + '">' + lab + ' ' + chips + (A.canEdit('pest', P.scope) ? ' <button class="btn sm noprint" data-act="pest.action" data-u="' + u.id + '">บันทึก</button>' : '') + '</td>';
+}
+function rowHtml(u, i) {
+  var l = P.loc[u.id], ro = A.canEdit('pest', P.scope) ? '' : ' ro';
+  return '<tr data-rid="' + u.id + '" class="' + (hasP(l) ? 'flag' : '') + '"><td class="fl">' + (u.seq) + '</td><td class="fl">' + esc(u.floor) + '</td><td class="lbl clickable" data-act="pest.rowx" data-u="' + u.id + '" title="คลิกเพื่อลงผล x ทั้งแถว">' + esc(u.name) + '</td>' +
+    A.PESTS.map(function (p) { var v = l[p]; return '<td class="pc ' + v + ro + '" data-u="' + u.id + '" data-p="' + p + '">' + v + '</td>'; }).join('') + actionCell(u) + '</tr>';
+}
+function statsHtml() {
+  var tot = P.d.units.length, insp = 0, fu = 0, c = { rat: 0, roach: 0, termite: 0, ant: 0 };
+  P.d.units.forEach(function (u) { var l = P.loc[u.id]; if (A.PESTS.some(function (p) { return l[p]; })) insp++; if (hasP(l)) fu++; A.PESTS.forEach(function (p) { if (l[p] === 'P') c[p]++; }); });
+  return '<div class="stat grn"><b>' + insp + '</b>/ ' + tot + ' พื้นที่ที่บันทึกแล้ว</div><div class="stat red"><b>' + fu + '</b>พื้นที่ที่พบสัตว์พาหะ</div>' + A.PESTS.map(function (p) { return '<div class="stat">' + A.PEST[p] + ' <b style="font-size:16px">' + c[p] + '</b></div>'; }).join('');
+}
+function drawInspect() {
+  var d = P.d, v = d.visit, floors = [], seen = {};
+  d.units.forEach(function (u) { if (u.floor && !seen[u.floor]) { seen[u.floor] = 1; floors.push(u.floor); } });
+  var mi = A.ym.idx(P.ym) - A.ym.idx(d.plan.startYM), wk = 0, np = 0;
+  Object.keys(d.sched).forEach(function (u) { for (var k = 0; k < 4; k++) if (d.sched[u].charAt(mi * 4 + k) === '1') { wk = k + 1; np++; break; } });
+  var info = '<span class="chip ' + (v ? A.VSTAT[v.status][1] : 'n') + '">' + (v ? A.VSTAT[v.status][0] : 'ไม่มีกำหนดเข้ากำจัด') + '</span> ' + (wk ? 'สัปดาห์ที่ ' + wk + ' ของเดือน' : '') + (v && (v.start || v.plannedStart) ? ' · ' + A.fmtRange(v.start || v.plannedStart, v.end || v.plannedEnd) : '');
+  var brush = [['cycle', 'สลับ', 'c', '↻'], ['x', 'ไม่พบ (x)', 'n', 'x'], ['P', 'พบ (P)', 'P', 'P'], ['clear', 'ล้าง', 'c', '✕']];
+  var bar = A.canEdit('pest', P.scope) ? '<div class="brushbar noprint"><b class="small">เครื่องมือลงผล:</b>' + brush.map(function (b) { return '<button class="bb ' + (P.brush === b[0] ? 'on' : '') + '" data-act="pest.brush" data-v="' + b[0] + '"><i class="i-' + b[2] + '">' + b[3] + '</i>' + b[1] + '</button>'; }).join('') + '<button class="btn sm" data-act="pest.fillx">เติม x ช่องที่ว่าง</button></div>' : '<div class="small muted noprint">โหมดดูอย่างเดียว</div>';
+  var sg = A.signers(P.scope);
+  var rows = visibleUnits().map(rowHtml).join('');
+  var html = toolbar({ month: true }) +
+    '<div class="card pad">' + A.formHead({ form: 'แบบฟอร์ม 5.4 (3)', title: 'รายงานการตรวจสอบร่องรอยสัตว์พาหะนำโรค ประจำเดือน ' + A.ym.long(P.ym), sub: S.boot.config.orgName + ' · ' + A.SCOPE[P.scope] }) +
+    '<div class="row noprint small" style="margin-bottom:6px">รอบเข้ากำจัดเดือนนี้: ' + info + '</div>' +
+    '<div class="row noprint" style="margin:8px 0">' + bar + '<span class="grow"></span><select data-chg="pest.floor" aria-label="กรองชั้น"><option value="">ทุกชั้น</option>' + A.opts(floors, P.floor) + '</select><input type="text" id="pq" data-chg="pest.q" placeholder="ค้นหาพื้นที่…" value="' + esc(P.q) + '" aria-label="ค้นหา"><label class="small"><input type="checkbox" data-chg="pest.only"' + (P.onlyFound ? ' checked' : '') + '> เฉพาะที่พบ</label></div>' +
+    '<div class="stats" id="pstats">' + statsHtml() + '</div>' +
+    '<div class="legend"><span><i class="i-P" style="font-style:normal;padding:0 6px;border-radius:4px;font-weight:700">P</i> พบสัตว์พาหะ</span><span><i class="i-n" style="font-style:normal;padding:0 6px;border-radius:4px;font-weight:700">x</i> ไม่พบสัตว์พาหะ</span><span class="muted noprint">คลิกหัวคอลัมน์สัตว์ = ลงผลทั้งคอลัมน์ · คลิกชื่อพื้นที่ = x ทั้งแถว · ลากเมาส์เพื่อลงผลหลายช่อง</span></div>' +
+    '<div class="gridwrap"><table class="g" id="pgrid"><thead><tr><th class="fl" style="min-width:34px">ที่</th><th style="min-width:54px">ชั้น</th><th class="lbl">สถานที่ / พื้นที่</th>' + A.PESTS.map(function (p) { return '<th class="dh" style="cursor:pointer;min-width:56px" data-act="pest.colx" data-p="' + p + '">' + A.PEST[p] + '</th>'; }).join('') + '<th style="min-width:200px">การจัดการแก้ไข</th></tr></thead><tbody>' + (rows || '<tr><td colspan="8" class="empty">ไม่มีรายการ</td></tr>') + '</tbody></table></div>' +
+    '<div class="row mt noprint"><button class="btn" data-act="pest.xlsx">⬇ ส่งออกเป็นชีต Google</button><span class="grow"></span><button class="btn" data-act="pest.print">🖨 พิมพ์แบบฟอร์ม</button></div>' + A.sigBlock(sg || []) + '</div>';
+  show(html);
+}
+function refreshRow(uid) {
+  var tr = A.$('tr[data-rid="' + uid + '"]'); if (!tr) return;
+  var u = P.d.units.filter(function (x) { return x.id === uid; })[0];
+  var tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(u); tr.replaceWith(tmp.firstChild);
+  var st = A.$('#pstats'); if (st) st.innerHTML = statsHtml();
+}
+function setPest(uid, p, v) {
+  var l = P.loc[uid]; if (!l || l[p] === v) return;
+  l[p] = v;
+  var was = l.actionStatus; if (hasP(l)) { if (!l.actionStatus) l.actionStatus = 'open'; } else l.actionStatus = '';
+  var it = { planKey: P.planKey, ym: P.ym, unitId: uid, rat: l.rat, roach: l.roach, termite: l.termite, ant: l.ant };
+  saver.push(it); refreshRow(uid);
+}
+function nextVal(cur) {
+  if (P.brush === 'x' || P.brush === 'P') return cur === P.brush ? '' : P.brush;
+  if (P.brush === 'clear') return '';
+  return cur === '' ? 'x' : cur === 'x' ? 'P' : '';
+}
+A.paintReg('td.pc[data-u]', function (el) { return nextVal(P.loc[el.getAttribute('data-u')][el.getAttribute('data-p')]); }, function (el, v) { setPest(el.getAttribute('data-u'), el.getAttribute('data-p'), v); });
+A.acts['pest.brush'] = function (el) { P.brush = el.getAttribute('data-v'); A.$$('.brushbar .bb').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === P.brush); }); };
+A.acts['pest.rowx'] = function (el) {
+  if (!A.canEdit('pest', P.scope)) return; var u = el.getAttribute('data-u'), l = P.loc[u], allx = A.PESTS.every(function (p) { return l[p] === 'x'; });
+  A.PESTS.forEach(function (p) { if (allx) setPest(u, p, ''); else if (l[p] !== 'P') setPest(u, p, 'x'); });
+};
+A.acts['pest.colx'] = function (el) {
+  if (!A.canEdit('pest', P.scope)) return; var p = el.getAttribute('data-p'), vis = visibleUnits();
+  var val = P.brush === 'cycle' ? 'x' : (P.brush === 'clear' ? '' : P.brush);
+  A.confirm('ลงผล "' + (val || 'ล้าง') + '" ให้คอลัมน์ ' + A.PEST[p] + ' ทั้ง ' + vis.length + ' พื้นที่ที่แสดงอยู่?', 'ลงผล').then(function (ok) { if (ok) vis.forEach(function (u) { if (!(val === 'x' && P.loc[u.id][p] === 'P')) setPest(u.id, p, val); }); });
+};
+A.acts['pest.fillx'] = function () {
+  var vis = visibleUnits(), n = 0; vis.forEach(function (u) { A.PESTS.forEach(function (p) { if (!P.loc[u.id][p]) n++; }); });
+  if (!n) return A.toast('ไม่มีช่องว่าง');
+  A.confirm('เติม x (ไม่พบ) ให้ช่องว่าง ' + n + ' ช่อง?', 'เติม x').then(function (ok) { if (ok) vis.forEach(function (u) { A.PESTS.forEach(function (p) { if (!P.loc[u.id][p]) setPest(u.id, p, 'x'); }); }); });
+};
+A.acts['pest.action'] = function (el) {
+  var uid = el.getAttribute('data-u'), u = P.d.units.filter(function (x) { return x.id === uid; })[0], l = P.loc[uid];
+  saver.flush().then(function () {
+    A.actionModal(Object.assign({ planKey: P.planKey, ym: P.ym, unitId: uid, unitName: u.name, floor: u.floor }, l), function (patch) { Object.assign(l, patch); refreshRow(uid); });
+  });
+};
+A.acts['pest.xlsx'] = function () { saver.flush().then(function () { return A.api('exportInspectionSheet', P.planKey, P.ym); }).then(function (u) { A.modal({ title: 'ส่งออกแล้ว', body: '<p>สร้างชีตรายงานในฐานข้อมูลแล้ว: <a href="' + esc(u) + '" target="_blank" rel="noopener">เปิดชีต</a></p>' }); }); };
+A.chg['pest.floor'] = function (el) { P.floor = el.value; drawInspect(); };
+A.chg['pest.q'] = function (el) { P.q = el.value; drawInspect(); var i = A.$('#pq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+A.chg['pest.only'] = function (el) { P.onlyFound = el.checked; drawInspect(); };
+
+/* ================= tab: trend ================= */
+function loadTrend() {
+  var pl = A.planOf(P.planKey);
+  return A.api('getSummary', pl.startYM, 12).then(function (s) { P.trend = s; drawTrend(); });
+}
+function drawTrend() {
+  var sc = P.trend.scopes[P.scope], hs = P.trend.insights.hotspots[P.scope] || [];
+  var mx = 1; sc.pest.forEach(function (m) { mx = Math.max(mx, m.foundUnits); });
+  var cols = { rat: '#a84f1c', roach: '#b4620c', termite: '#7a4a8a', ant: '#1c5d86' };
+  var bars = sc.pest.map(function (m) {
+    var stack = A.PESTS.map(function (p) { return m.found[p] ? '<div title="' + A.PEST[p] + ' ' + m.found[p] + '" style="height:' + Math.round(m.found[p] * 100 / Math.max(mx, 1) * 1.4) + 'px;background:' + cols[p] + '"></div>' : ''; }).join('');
+    return '<div style="flex:1;text-align:center;min-width:44px"><div style="height:150px;display:flex;flex-direction:column-reverse;justify-content:flex-start">' + (m.inspected ? stack : '') + '</div><div class="b small" style="border-top:1px solid var(--line);padding-top:3px">' + (m.inspected ? (m.foundUnits || '0') : '–') + '</div><div class="tiny muted">' + A.ym.label(m.ym) + '</div></div>';
+  }).join('');
+  var hrows = hs.map(function (h) {
+    return '<tr><td>' + esc((h.floor ? h.floor + ' ' : '') + h.name) + '</td><td class="c"><b>' + h.count + '</b></td>' + A.PESTS.map(function (p) { return '<td class="c">' + (h.per[p] || '<span class="muted">0</span>') + '</td>'; }).join('') +
+      '<td style="white-space:nowrap">' + sc.pest.map(function (m) { return '<span title="' + A.ym.label(m.ym) + '" style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:2px;background:' + (h.months.indexOf(m.ym) >= 0 ? 'var(--red)' : m.inspected ? 'var(--green-l)' : '#eee') + '"></span>'; }).join('') + '</td></tr>';
+  }).join('');
+  var legend = A.PESTS.map(function (p) { return '<span><i style="width:12px;height:12px;border-radius:3px;background:' + cols[p] + ';display:inline-block"></i>' + A.PEST[p] + '</span>'; }).join('');
+  show(toolbar({}) + '<div class="card pad"><h3>จำนวนพื้นที่ที่พบสัตว์พาหะ รายเดือน — ' + esc(A.planOf(P.planKey).label) + '</h3><div class="legend">' + legend + '<span class="muted">(ความสูง = จำนวนครั้งที่พบ แยกชนิด; ตัวเลข = จำนวนพื้นที่)</span></div><div class="row" style="align-items:flex-end;gap:2px;flex-wrap:nowrap;overflow:auto">' + bars + '</div></div>' +
+    '<div class="card pad mt"><h3>พื้นที่ที่พบซ้ำบ่อย (10 อันดับ)</h3>' + (hrows ? '<div class="tblwrap mt"><table class="t"><thead><tr><th>พื้นที่</th><th class="c">จำนวนเดือนที่พบ</th>' + A.PESTS.map(function (p) { return '<th class="c">' + A.PEST[p] + '</th>'; }).join('') + '<th>ตลอดรอบแผน (แดง = พบ)</th></tr></thead><tbody>' + hrows + '</tbody></table></div><p class="tiny muted">แนะนำ: พื้นที่ที่พบซ้ำ 3 เดือนขึ้นไปควรตรวจหาแหล่งอาหาร/ทางเข้า และเพิ่มความถี่การตรวจหรือมาตรการเฉพาะจุด</p>' : '<div class="empty">ยังไม่มีผลตรวจที่พบสัตว์พาหะ</div>') + '</div>');
+}
+
+/* ---------- misc handlers ---------- */
+A.acts['pest.tab'] = function (el) { P.tab = el.getAttribute('data-v'); A.route(); };
+A.acts['pest.scope'] = function (el) { P.scope = el.getAttribute('data-v'); P.planKey = ''; P.ym = ''; A.route(); };
+A.acts['pest.print'] = function () { saver.flush().then(function () { A.print(); }); };
+A.chg['pest.plan'] = function (el) { P.planKey = el.value; P.ym = ''; A.route(); };
+A.chg['pest.ym'] = function (el) { saver.flush().then(function () { P.ym = el.value; A.route(); }); };
+})();
+</script>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>green-env · ระบบบริหารจัดการสิ่งแวดล้อม Green Somdej</title>
+<meta name="description" content="แผนควบคุมสัตว์พาหะนำเชื้อ ผลตรวจร่องรอย งานป้องกันและกำจัดสัตว์พาหะ และแผนทำความสะอาดพื้นที่สีเขียว ตามแบบฟอร์มสำนักงานสีเขียว รพ.สมเด็จพระบรมราชเทวี ณ ศรีราชา">
+<!-- ไม่ให้เว็บค้นหาเก็บหน้านี้ ถ้าต้องการให้ค้นหาเจอ ลบบรรทัดนี้ออก -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#051634">
+<!-- ติดตั้งเป็นแอป (PWA) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="สิ่งแวดล้อม รพ.">
+<meta property="og:title" content="green-env · Green Somdej">
+<meta property="og:description" content="ระบบบริหารจัดการสิ่งแวดล้อมของโรงพยาบาล ตามแบบฟอร์มสำนักงานสีเขียว">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ===== โทนน้ำเงิน-ขาว Green Somdej (ชุดเดียวกับ green-re) + สีประจำระบบ ===== */
+  :root{
+    --bg:#eef4fc; --surface:#ffffff; --surface-2:#e7f0fc; --ink:#0a1a33; --muted:#3c4e68; --line:#d0def1;
+    --brand:#0b5fae; --brand-strong:#083f78; --brand-soft:#e0ecfb; --sky:#0284c7;
+    --navy-1:#051634; --navy-2:#0a2f6b; --cyan:#38bdf8;
+    --s1:#a84f1c; --s1-soft:#f8e6da; --s2:#17707a; --s2-soft:#d9eef0; --s3:#15803d; --s3-soft:#dcfce7;
+    --shadow:0 1px 2px rgba(10,26,51,.06), 0 14px 36px rgba(11,60,120,.12);
+    --radius:22px; --wrap:1240px; --pad:clamp(16px, 4vw, 48px);
+    --font-head:'Kanit','Prompt',system-ui,sans-serif; --font-body:'Prompt',system-ui,sans-serif;
+    --bar:52px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#06122a; --surface:#0c1d3d; --surface-2:#10264d; --ink:#e8f0ff; --muted:#a9bbd8; --line:#1e3866;
+      --brand:#3b9cf0; --brand-strong:#7cc0ff; --brand-soft:#123361;
+      --s1:#f0a070; --s1-soft:#3a2214; --s2:#5fd0d9; --s2-soft:#0f3236; --s3:#4ade80; --s3-soft:#0f3320;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 14px 36px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }
+  body{margin:0;font-family:var(--font-body);color:var(--ink);background:var(--bg);line-height:1.65;-webkit-text-size-adjust:100%}
+  h1,h2,h3,h4{font-family:var(--font-head);line-height:1.25;margin:0;font-weight:600}
+  a{color:var(--brand)}
+  .wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--pad)}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:14px;padding:12px 20px;font:600 1rem var(--font-body);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .2s, background .2s, box-shadow .2s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  .btn-light{background:#fff;color:#0a2f6b;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+  .btn-ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.35)}
+  .btn-ghost:hover{background:rgba(255,255,255,.16)}
+  .btn-brand{background:var(--brand);color:#fff}
+  .btn-brand:hover{background:var(--brand-strong)}
+  .btn[hidden]{display:none}
+  svg.i{width:1.15em;height:1.15em;flex:none}
+
+  /* ---------- header + hero ---------- */
+  .hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(900px 500px at 80% 10%, rgba(56,189,248,.35), transparent 60%), radial-gradient(800px 600px at 10% 90%, rgba(11,95,174,.6), transparent 60%), linear-gradient(160deg,var(--navy-2),var(--navy-1));padding-bottom:90px}
+  .hero::after{content:"";position:absolute;left:-5%;right:-5%;bottom:-60px;height:120px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
+  .hero .mark{position:absolute;left:0;right:0;bottom:40px;text-align:center;font:700 clamp(4rem,15vw,13rem)/1 var(--font-head);color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.08);white-space:nowrap;pointer-events:none}
+  .top{display:flex;align-items:center;gap:16px;padding:14px 0;padding-top:calc(14px + env(safe-area-inset-top))}
+  .logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
+  .logo img{width:40px;height:40px;border-radius:12px;box-shadow:0 8px 18px rgba(2,132,199,.4)}
+  .logo b{font:600 1.15rem var(--font-head);display:block;line-height:1.1}
+  .logo small{font-size:.75rem;color:#a9c4ec}
+  .top nav{margin-left:auto;display:flex;gap:4px;align-items:center}
+  .top nav a{color:#d7e3f6;text-decoration:none;padding:8px 12px;border-radius:10px;font-size:.95rem}
+  .top nav a:hover{background:rgba(255,255,255,.1);color:#fff}
+  .top nav .btn{padding:9px 16px;margin-left:6px}
+  @media (max-width:820px){ .top nav a.hide-m{display:none} }
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:48px 0 30px;position:relative;z-index:1}
+  @media (max-width:900px){ .hero-grid{grid-template-columns:1fr;padding-top:24px} .orbit{order:-1;max-width:300px;margin:0 auto} }
+  .pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:6px 14px;font-size:.85rem;color:#d7e3f6}
+  .hero h1{font-size:clamp(2.1rem,5vw,3.6rem);margin:18px 0 6px;background:linear-gradient(90deg,#fff,#bfe6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{font:600 clamp(1.1rem,2.2vw,1.5rem)/1.4 var(--font-head);color:#fff;margin:0 0 12px}
+  .hero p.lead{color:#c5d6f0;max-width:620px;margin:0 0 26px;font-size:1.02rem}
+  .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .checks{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:22px;color:#c5d6f0;font-size:.9rem;padding:0;list-style:none}
+  .checks li{display:flex;gap:8px;align-items:center}
+  .checks svg{color:#7dd3fc}
+  .orbit{position:relative;aspect-ratio:1;width:100%;max-width:420px;justify-self:center}
+  .orbit .ring{position:absolute;inset:8%;border:1.5px dashed rgba(255,255,255,.22);border-radius:50%;animation:spin 60s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .orbit .core{position:absolute;inset:20%;border-radius:50%;overflow:hidden;border:6px solid rgba(255,255,255,.9);box-shadow:0 30px 70px rgba(0,0,0,.4);background:#fff}
+  .orbit .core img{width:100%;height:100%;object-fit:cover;display:block}
+  .orbit .sat{position:absolute;width:20%;aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 12px 28px rgba(0,0,0,.3)}
+  .orbit .sat svg{width:46%;height:46%}
+  .orbit .sat.a{top:2%;left:40%;color:var(--s1)} .orbit .sat.b{top:56%;left:-1%;color:var(--s2)} .orbit .sat.c{top:56%;right:-1%;color:var(--s3)}
+  .orbit .badge{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);background:linear-gradient(180deg,#fde047,#f59e0b);color:#3b2600;border-radius:14px;padding:6px 14px;text-align:center;font:600 .9rem/1.25 var(--font-head);box-shadow:0 10px 24px rgba(0,0,0,.3);white-space:nowrap}
+  .orbit .badge small{display:block;font:500 .72rem var(--font-body)}
+
+  /* ---------- sections ---------- */
+  section{padding:56px 0}
+  .sec-head{margin-bottom:26px}
+  .eyebrow{display:inline-block;font:600 .8rem var(--font-body);letter-spacing:.06em;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:3px 12px;margin-bottom:10px}
+  .sec-head h2{font-size:clamp(1.5rem,3vw,2.1rem)}
+  .sec-head p{color:var(--muted);margin:8px 0 0;max-width:760px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--c,var(--brand))}
+  .card .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--cs,var(--brand-soft));color:var(--c,var(--brand));margin-bottom:14px}
+  .card .ic svg{width:28px;height:28px}
+  .card .form{font-size:.78rem;color:var(--c,var(--brand));font-weight:600}
+  .card h3{font-size:1.2rem;margin:2px 0 10px}
+  .card ul{margin:0 0 18px;padding-left:1.1em;color:var(--muted);font-size:.93rem;flex:1}
+  .card li{margin:3px 0}
+  .card .go{align-self:flex-start;display:inline-flex;gap:6px;align-items:center;font-weight:600;color:var(--c,var(--brand));text-decoration:none;border:1.5px solid currentColor;border-radius:12px;padding:8px 14px}
+  .card .go:hover{background:var(--cs,var(--brand-soft))}
+  .c0{--c:var(--brand);--cs:var(--brand-soft)} .c1{--c:var(--s1);--cs:var(--s1-soft)} .c2{--c:var(--s2);--cs:var(--s2-soft)} .c3{--c:var(--s3);--cs:var(--s3-soft)}
+  .alt{background:var(--surface-2)}
+
+  .install{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:820px){ .install{grid-template-columns:1fr} }
+  .install .card h3{display:flex;gap:10px;align-items:center}
+  .install ol{margin:0;padding-left:1.3em;color:var(--muted)}
+  .install ol li{margin:8px 0}
+  .install kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font:500 .85rem var(--font-body);background:var(--bg);color:var(--ink)}
+  .install .now{margin-top:14px}
+  .note{border-radius:14px;padding:12px 16px;background:var(--brand-soft);color:var(--ink);font-size:.92rem;margin-top:18px}
+  .note.ok{background:var(--s3-soft)}
+
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:12px;align-items:stretch}
+  .flow .box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+  .flow .box b{font-family:var(--font-head);display:block;font-size:1.05rem;margin-bottom:4px}
+  .flow .box span{color:var(--muted);font-size:.9rem}
+  .flow .arr{display:grid;place-items:center;color:var(--brand);font-size:1.6rem}
+  @media (max-width:820px){ .flow{grid-template-columns:1fr} .flow .arr{transform:rotate(90deg)} }
+
+  details{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 18px;margin-bottom:10px}
+  summary{cursor:pointer;padding:15px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-size:1.3rem;line-height:1;color:var(--brand)}
+  details[open] summary::after{content:"–"}
+  details p{margin:0 0 16px;color:var(--muted)}
+  footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area-inset-bottom));color:var(--muted);font-size:.88rem}
+  footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+
+  /* ---------- app view (เปิดระบบในหน้านี้ แบบเต็มจอ) ---------- */
+  #appview{position:fixed;inset:0;z-index:50;background:#eef4fc;display:flex;flex-direction:column}
+  #appview[hidden]{display:none}
+  .abar{flex:none;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--navy-1),var(--navy-2));color:#fff}
+  .abar .t{font:600 1rem var(--font-head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;display:flex;align-items:center;gap:8px}
+  .abar .t img{width:28px;height:28px;border-radius:8px}
+  .abar button,.abar a{display:inline-grid;place-items:center;min-width:40px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;text-decoration:none;font:500 .85rem var(--font-body);padding:0 10px;gap:6px;grid-auto-flow:column}
+  .abar button:hover,.abar a:hover{background:rgba(255,255,255,.14)}
+  .abar .lbl{display:inline}
+  @media (max-width:560px){ .abar .lbl{display:none} }
+  .aframe{flex:1;position:relative;padding-bottom:env(safe-area-inset-bottom);background:#eef4fc}
+  .aframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#eef4fc}
+  .aload{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;color:#3c4e68;font-family:var(--font-body);background:#eef4fc;transition:opacity .3s}
+  .aload.hide{opacity:0;pointer-events:none}
+  .aload .sp{width:38px;height:38px;border-radius:50%;border:4px solid #d0def1;border-top-color:#0b5fae;animation:spin .9s linear infinite}
+  .amsg{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;background:#eef4fc;color:#0a1a33}
+  .amsg .card{max-width:560px;width:100%}
+  .amsg code{background:#e7f0fc;border-radius:6px;padding:1px 6px;font-size:.88em;word-break:break-all}
+  body.app-open{overflow:hidden}
+  .nb{white-space:nowrap}
+  .abar .short{display:none}
+  @media (max-width:560px){ .abar .long{display:none} .abar .short{display:inline} }
+</style>
+</head>
+<body>
+
+<!-- ======================= หน้าแรก ======================= -->
+<div id="home">
+<header class="hero">
+  <div class="mark" aria-hidden="true">Green Somdej</div>
+  <div class="wrap">
+    <div class="top">
+      <a class="logo" href="./" aria-label="green-env หน้าแรก"><img src="icons/icon-192.png" alt=""><div><b>green-env</b><small>Green Somdej · QSMH</small></div></a>
+      <nav aria-label="เมนูหลัก">
+        <a href="#systems" class="hide-m">ระบบ</a>
+        <a href="#install" class="hide-m">ติดตั้งแอป</a>
+        <a href="#faq" class="hide-m">คำถามที่พบบ่อย</a>
+        <a href="help.html">ช่วยเหลือ</a>
+        <a class="btn btn-light" href="?app=1" data-open="dash">เข้าสู่ระบบ <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </nav>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <span class="pill"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4C10 4 5 9 5 15c0 1.5.4 2.8 1 4 1.2-4 4-7 8-9-3.5 3-5.5 6-6.3 10 .9.4 1.9.6 3 .6 6 0 9.3-5 9.3-12.6z"/></svg>สำนักงานสีเขียว · โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</span>
+        <h1>ระบบบริหารจัดการ<wbr><span class="nb">สิ่งแวดล้อม</span></h1>
+        <p class="sub">แผนและผล สัตว์พาหะนำเชื้อ · งานกำจัด · พื้นที่สีเขียว</p>
+        <p class="lead">วางแผน บันทึกผล และสรุปตามแบบฟอร์มมาตรฐานสำนักงานสีเขียว แยก “อาคารทั่วไป” และ “อาคารศรีสวรินทิรานุสรณ์ ๑๕๐ ปี” เห็นทันทีว่าเดือนไหนยังไม่ได้ทำ จุดไหนพบสัตว์พาหะซ้ำ และงานไหนต้องติดตาม</p>
+        <div class="cta">
+          <a class="btn btn-light" href="?app=1" data-open="dash">เข้าสู่ระบบ <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <button class="btn btn-ghost" type="button" data-install>📲 ติดตั้งเป็นแอป</button>
+        </div>
+        <ul class="checks">
+          <li><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>ใช้ได้ทั้งคอมพิวเตอร์และมือถือ</li>
+          <li><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>เข้าใช้ด้วยรหัสเจ้าหน้าที่ 7 หลัก (+ PIN สำหรับผู้บันทึก)</li>
+          <li><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>แบบฟอร์ม 5.4.1 · 5.4(2) · 5.4(3) พิมพ์ได้ทันที</li>
+        </ul>
+      </div>
+      <div class="orbit" aria-hidden="true">
+        <div class="ring"></div>
+        <div class="core"><img src="trophy.jpg" alt=""></div>
+        <div class="sat a" title="① สัตว์พาหะ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="14" rx="5" ry="6"/><path d="M12 8V5M9 4l3 1 3-1M7 11l-4-2M17 11l4-2M7 15H3M17 15h4M7.5 18.5 4 21M16.5 18.5 20 21"/></svg></div>
+        <div class="sat b" title="② งานกำจัด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <div class="sat c" title="③ พื้นที่สีเขียว"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7M12 15c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/><path d="M9 11l3 3 3-3"/></svg></div>
+        <div class="badge">🏆 Green Office<small>ระดับดีเยี่ยม ปี 2568</small></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="systems">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">3 ระบบ + ภาพรวม</span><h2>ทำอะไรได้บ้าง</h2>
+        <p>ทุกระบบแยก “อาคารทั่วไป” และ “อาคาร ๑๕๐ ปี” บันทึกอัตโนมัติ และพิมพ์เป็นแบบฟอร์มได้ทันที กดการ์ดเพื่อเปิดระบบนั้นโดยตรง</p></div>
+      <div class="cards">
+        <article class="card c0">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+          <span class="form">ภาพรวมผู้บริหาร</span><h3>สรุปแผนและผลการดำเนินงาน</h3>
+          <ul><li>% ตรวจร่องรอยตามแผน · % เข้ากำจัดตามรอบ · % งานสวน</li><li>ตารางรายเดือนตามปีงบประมาณ แยกอาคาร</li><li>จุดที่พบสัตว์พาหะซ้ำ และงานค้างติดตาม</li></ul>
+          <a class="go" href="?app=1&view=dash" data-open="dash">เปิดภาพรวม →</a>
+        </article>
+        <article class="card c1">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="14" rx="5" ry="6"/><path d="M12 8V5M9 4l3 1 3-1M7 11l-4-2M17 11l4-2M7 15H3M17 15h4M7.5 18.5 4 21M16.5 18.5 20 21"/></svg></div>
+          <span class="form">① แบบ 5.4(2) · 5.4(3)</span><h3>แผนควบคุมสัตว์พาหะ & ผลตรวจร่องรอย</h3>
+          <ul><li>มาตรการป้องกัน/ควบคุม หนู แมลงสาบ ปลวก มด</li><li>ลงผลตรวจรายห้องแบบลากเมาส์/แตะ (พบ P / ไม่พบ x)</li><li>แนวโน้มและจุดเสี่ยงรายพื้นที่</li></ul>
+          <a class="go" href="?app=1&view=pest" data-open="pest">เปิดระบบ ① →</a>
+        </article>
+        <article class="card c2">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <span class="form">② งานป้องกันและกำจัด</span><h3>แผนเข้ากำจัด & บันทึกการเข้าดำเนินการ</h3>
+          <ul><li>แผนรายปี 12 เดือน × 4 สัปดาห์ รายพื้นที่</li><li>บันทึกวันเข้าจริง ทีม วิธี/สารที่ใช้ ผู้ทวนสอบ</li><li>ติดตามการแก้ไขจุดที่พบสัตว์พาหะจนปิดงาน</li></ul>
+          <a class="go" href="?app=1&view=work" data-open="work">เปิดระบบ ② →</a>
+        </article>
+        <article class="card c3">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7M12 15c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/><path d="M9 11l3 3 3-3"/></svg></div>
+          <span class="form">③ แบบ 5.4.1</span><h3>แผนทำความสะอาดพื้นที่สีเขียว</h3>
+          <ul><li>กวาดใบไม้ รดน้ำ งานรายสัปดาห์/รายเดือน รายวัน</li><li>สร้างแผนทั้งเดือนจากกฎในคลิกเดียว</li><li>จำนวนคนสวน ผู้ตรวจสอบ ผู้ทวนสอบ หมายเหตุฝนตก</li></ul>
+          <a class="go" href="?app=1&view=green" data-open="green">เปิดระบบ ③ →</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="alt">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">ไอคอนบนหน้าจอ</span><h2>ติดตั้งเป็นแอปบนมือถือ</h2>
+        <p>ติดตั้งครั้งเดียว ไอคอนจะอยู่บนหน้าจอเหมือนแอปทั่วไป เปิดแล้วเต็มจอ ไม่มีแถบเบราว์เซอร์ ไม่ต้องโหลดจาก Play Store / App Store และอัปเดตเองทุกครั้งที่เปิด</p></div>
+      <div class="install">
+        <div class="card c0" id="ins-android">
+          <h3><span aria-hidden="true">🤖</span> Android (Chrome)</h3>
+          <ol><li>เปิดหน้านี้ด้วย <b>Chrome</b></li><li>กดปุ่ม <b>📲 ติดตั้งเป็นแอป</b> ด้านล่าง หรือกดเมนู <kbd>⋮</kbd> → <b>ติดตั้งแอป</b> / <b>เพิ่มลงในหน้าจอหลัก</b></li><li>กด <b>ติดตั้ง</b> ไอคอน “สิ่งแวดล้อม รพ.” จะขึ้นบนหน้าจอ</li></ol>
+          <div class="now"><button class="btn btn-brand" type="button" data-install>📲 ติดตั้งเป็นแอป</button></div>
+        </div>
+        <div class="card c0" id="ins-ios">
+          <h3><span aria-hidden="true">🍎</span> iPhone / iPad (Safari)</h3>
+          <ol><li>เปิดหน้านี้ด้วย <b>Safari</b> (iOS ไม่ให้แอปอื่นติดตั้ง)</li><li>กดปุ่มแชร์ <kbd>⬆︎</kbd> ด้านล่างจอ</li><li>เลื่อนหา <b>เพิ่มไปยังหน้าจอโฮม</b> → กด <b>เพิ่ม</b></li></ol>
+          <p class="note" style="margin-top:14px">คอมพิวเตอร์ (Chrome/Edge) ก็ติดตั้งได้: กดไอคอน <kbd>⊕</kbd> ท้ายช่องที่อยู่เว็บ</p>
+        </div>
+      </div>
+      <div class="note ok" id="installed-note" hidden>✅ เครื่องนี้ติดตั้งแอปแล้ว เปิดจากไอคอนบนหน้าจอได้เลย</div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">เบื้องหลัง</span><h2>ข้อมูลอยู่ที่ไหน</h2>
+        <p>หน้านี้เป็นแค่ “ประตู” ที่ติดตั้งเป็นไอคอนได้ ตัวระบบและข้อมูลทั้งหมดอยู่ใน Google ของโรงพยาบาล เหมือน green-re</p></div>
+      <div class="flow">
+        <div class="box"><b>📱 แอปบนหน้าจอ (GitHub Pages)</b><span>ไอคอน หน้าแรก และกรอบเปิดระบบ ไม่เก็บข้อมูลของโรงพยาบาล</span></div>
+        <div class="arr" aria-hidden="true">→</div>
+        <div class="box"><b>⚙️ Google Apps Script</b><span>ตรวจรหัสเจ้าหน้าที่ + PIN แยกสิทธิ์ ดู/บันทึก/ผู้ดูแล คำนวณสรุป</span></div>
+        <div class="arr" aria-hidden="true">→</div>
+        <div class="box"><b>📊 Google Sheets</b><span>ฐานข้อมูลแผนและผลทุกระบบ ประวัติการแก้ไข และประวัติการเข้าใช้</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="alt">
+    <div class="wrap">
+      <div class="sec-head"><span class="eyebrow">ช่วยเหลือ</span><h2>คำถามที่พบบ่อย</h2>
+        <p><a href="help.html">ดูคู่มือช่วยเหลืออย่างละเอียดและค้นหาคำถาม →</a></p></div>
+      <details><summary>ใครเข้าใช้ได้บ้าง</summary><p>เจ้าหน้าที่ทุกคนเข้าดูได้ด้วยรหัสเจ้าหน้าที่ 7 หลัก ผู้บันทึกข้อมูลและผู้ดูแลระบบต้องมีรหัสที่ลงทะเบียนไว้พร้อม PIN ผู้ดูแลระบบปิดการเข้าดูของรหัสที่ไม่ได้ลงทะเบียนได้ที่ ตั้งค่าระบบ</p></details>
+      <details><summary>ลืม PIN ทำอย่างไร</summary><p>แจ้งผู้ดูแลระบบให้ตั้ง PIN ใหม่ที่ ตั้งค่าระบบ › ผู้ใช้และสิทธิ์ ระบบเก็บ PIN แบบเข้ารหัส จึงไม่มีใครดู PIN เดิมได้ กรอก PIN ผิด 5 ครั้งจะล็อกรหัสนั้น 15 นาที</p></details>
+      <details><summary>ต้องเข้าสู่ระบบทุกครั้งไหม</summary><p>ไม่ต้อง เครื่องเดิมจำการเข้าสู่ระบบไว้ตามเวลาที่ผู้ดูแลตั้ง (ค่าเริ่มต้น 12 ชั่วโมง) ถ้าใช้เครื่องส่วนกลาง กด “ออกจากระบบ” ทุกครั้งที่เลิกใช้</p></details>
+      <details><summary>ไม่มีสัญญาณอินเทอร์เน็ตใช้ได้ไหม</summary><p>ไอคอนและหน้าแรกเปิดได้ แต่การดูและบันทึกข้อมูลต้องต่ออินเทอร์เน็ต เพราะข้อมูลอยู่ใน Google Sheets ระบบบันทึกอัตโนมัติทุกครั้งที่แก้ไข และแจ้งเตือนถ้าบันทึกไม่สำเร็จ</p></details>
+      <details><summary>มีเวอร์ชันใหม่ ต้องติดตั้งใหม่ไหม</summary><p>ไม่ต้อง แอปจะใช้เวอร์ชันล่าสุดเองทุกครั้งที่เปิดขณะต่ออินเทอร์เน็ต</p></details>
+      <details><summary>เปิดแล้วขึ้นข้อความของ Google เหนือหน้าระบบ</summary><p>Google แสดงข้อความนี้กับเว็บแอปที่สร้างด้วย Apps Script จากบัญชีทั่วไป ไม่กระทบการใช้งาน</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr"></span> สำนักงานสีเขียว · โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</span>
+    <span>green-env <span id="ver"></span> · ข้อมูลเก็บใน Google Sheets ของโรงพยาบาล</span>
+  </div>
+</footer>
+</div>
+
+<!-- ======================= เปิดระบบเต็มจอ ======================= -->
+<div id="appview" hidden>
+  <div class="abar">
+    <button type="button" id="a-home" aria-label="กลับหน้าแรก"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span class="lbl">หน้าแรก</span></button>
+    <div class="t"><img src="icons/icon-192.png" alt=""><span class="long">ระบบบริหารจัดการสิ่งแวดล้อม</span><span class="short">สิ่งแวดล้อม รพ.</span></div>
+    <button type="button" id="a-reload" aria-label="โหลดใหม่"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="lbl">โหลดใหม่</span></button>
+    <button type="button" id="a-install" data-install aria-label="ติดตั้งเป็นแอป" hidden>📲<span class="lbl">ติดตั้ง</span></button>
+  </div>
+  <div class="aframe" id="aframe">
+    <div class="aload" id="aload"><div class="sp"></div><div>กำลังเปิดระบบ…</div></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+ * ตั้งค่า (แก้เฉพาะส่วนนี้)
+ * appUrl : ลิงก์เว็บแอป Apps Script ที่ลงท้าย /exec
+ *          (Apps Script → Deploy → Manage deployments → คัดลอก Web app URL)
+ * ===================================================================== */
+const CONFIG = {
+  appUrl: 'https://script.google.com/macros/s/AKfycbxwRoiMzo1Gh6rZWTnetVwpCUz7FexE4yzc4Q4ynFpupv_LGgq2ldDhgLcUJvQ8MIrv/exec',
+  version: '1.2.0'
+};
+
+(function () {
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const VIEWS = ['dash', 'pest', 'work', 'green', 'settings'];
+  $('#yr').textContent = new Date().getFullYear() + 543;
+  $('#ver').textContent = 'v' + CONFIG.version;
+
+  function appBase() {
+    let u = String(CONFIG.appUrl || '').trim();
+    try { const x = new URL(u); if (x.protocol !== 'https:' || !/\/exec$/.test(x.pathname)) return null; x.search = ''; x.hash = ''; return x; } catch (e) { return null; }
+  }
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true;
+
+  /* ---------- เปิดระบบในหน้านี้ ---------- */
+  const view = $('#appview'), frameBox = $('#aframe'), loader = $('#aload');
+  let frame = null, curView = null;
+
+  function message(html) {
+    loader.classList.add('hide');
+    let m = $('.amsg', frameBox); if (!m) { m = document.createElement('div'); m.className = 'amsg'; frameBox.appendChild(m); }
+    m.innerHTML = '<div class="card">' + html + '</div>';
+  }
+  function clearMessage() { const m = $('.amsg', frameBox); if (m) m.remove(); }
+
+  function openApp(v, push) {
+    v = VIEWS.includes(v) ? v : 'dash';
+    document.body.classList.add('app-open'); view.hidden = false; $('#home').setAttribute('aria-hidden', 'true');
+    if (push) history.pushState({ app: v }, '', '?app=1' + (v !== 'dash' ? '&view=' + v : ''));
+    const base = appBase();
+    if (!base) {
+      message('<h3>ยังไม่ได้เชื่อมต่อระบบ</h3><p>ผู้ดูแลต้องใส่ลิงก์เว็บแอป Apps Script (ลงท้าย <code>/exec</code>) ในค่า <code>CONFIG.appUrl</code> ของไฟล์ <code>index.html</code> ก่อน ดูขั้นตอนใน README ของ repository นี้</p>');
+      return;
+    }
+    if (!navigator.onLine) {
+      message('<h3>ไม่มีสัญญาณอินเทอร์เน็ต</h3><p>การดูและบันทึกข้อมูลต้องต่ออินเทอร์เน็ต เพราะข้อมูลอยู่ใน Google Sheets ของโรงพยาบาล</p><p><button class="btn btn-brand" type="button" id="retry">ลองอีกครั้ง</button></p>');
+      $('#retry').onclick = () => { clearMessage(); openApp(v, false); };
+      return;
+    }
+    clearMessage();
+    if (frame && curView === v) return;
+    const src = new URL(base.href); if (v !== 'dash') src.searchParams.set('view', v);
+    if (frame) frame.remove();
+    loader.classList.remove('hide');
+    frame = document.createElement('iframe');
+    frame.title = 'ระบบบริหารจัดการสิ่งแวดล้อม';
+    frame.allow = 'clipboard-write';
+    frame.referrerPolicy = 'no-referrer-when-downgrade';
+    frame.src = src.href; curView = v;
+    frame.addEventListener('load', () => loader.classList.add('hide'));
+    setTimeout(() => loader.classList.add('hide'), 15000);
+    frameBox.appendChild(frame);
+  }
+  function closeApp(push) {
+    view.hidden = true; document.body.classList.remove('app-open'); $('#home').removeAttribute('aria-hidden');
+    if (push) history.pushState({}, '', './');
+  }
+  function fromUrl() {
+    const q = new URLSearchParams(location.search);
+    if (q.get('app') === '1') openApp(q.get('view') || 'dash', false); else closeApp(false);
+  }
+  $$('[data-open]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openApp(a.dataset.open, true); }));
+  $('#a-home').addEventListener('click', () => { if (history.state && history.length > 1 && !standalone()) history.back(); else closeApp(true); });
+  $('#a-reload').addEventListener('click', () => { curView = null; openApp((new URLSearchParams(location.search)).get('view') || 'dash', false); });
+  window.addEventListener('popstate', fromUrl);
+  window.addEventListener('online', () => { if (!view.hidden && !frame) openApp((new URLSearchParams(location.search)).get('view') || 'dash', false); });
+  fromUrl();
+
+  /* ---------- ติดตั้งเป็นแอป ---------- */
+  let deferred = null;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function syncInstall() {
+    const inst = standalone();
+    $('#installed-note').hidden = !inst;
+    $$('[data-install]').forEach(b => { b.hidden = inst || (b.id === 'a-install' && !deferred); });
+    if (isIOS) { const i = $('#ins-ios'), a = $('#ins-android'); if (i && a && i.previousElementSibling === a) a.before(i); }
+  }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; syncInstall(); });
+  window.addEventListener('appinstalled', () => { deferred = null; $('#installed-note').hidden = false; syncInstall(); });
+  $$('[data-install]').forEach(b => b.addEventListener('click', async () => {
+    if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch (e) {} deferred = null; syncInstall(); return; }
+    closeApp(false);
+    document.getElementById('install').scrollIntoView({ behavior: 'smooth' });
+    const target = isIOS ? $('#ins-ios') : $('#ins-android');
+    target.animate([{ boxShadow: '0 0 0 0 rgba(56,189,248,.8)' }, { boxShadow: '0 0 0 14px rgba(56,189,248,0)' }], { duration: 1200, iterations: 2 });
+  }));
+  syncInstall();
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>

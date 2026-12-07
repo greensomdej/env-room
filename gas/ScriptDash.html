@@ -1,0 +1,178 @@
+<script>
+(function () {
+'use strict';
+var A = window.A, S = A.S, esc = A.esc;
+
+function defaultFY() {
+  var b = S.boot, ym = b.latestYM || b.today.ym; return A.ym.fy(ym);
+}
+function fyOptions() {
+  var b = S.boot, lo = 9999, hi = 0;
+  b.plans.forEach(function (p) { lo = Math.min(lo, A.ym.fy(p.startYM)); hi = Math.max(hi, A.ym.fy(A.ym.add(p.startYM, 11))); });
+  hi = Math.max(hi, A.ym.fy(b.today.ym)); if (lo > hi) lo = hi;
+  var out = []; for (var f = lo; f <= hi; f++) out.push([f, 'ปีงบประมาณ ' + f + ' (ต.ค. ' + String(f - 1).slice(2) + ' – ก.ย. ' + String(f).slice(2) + ')']);
+  return out;
+}
+
+/* ---------- metrics ---------- */
+function mPest(scs) {
+  var r = { planned: 0, inspected: 0, found: 0, mWith: 0, mExp: 0, spark: [] };
+  scs.forEach(function (sc, si) {
+    sc.pest.forEach(function (m, i) {
+      var exp = m.hasPlan && m.planned > 0 && (m.elapsed || m.inspected > 0);
+      var cur = r.spark[i] || (r.spark[i] = { n: 0, d: 0 });
+      if (exp) { r.mExp++; r.planned += m.planned; r.inspected += Math.min(m.inspected, m.planned); r.found += m.foundUnits; if (m.inspected > 0) r.mWith++; cur.n += Math.min(m.inspected, m.planned); cur.d += m.planned; }
+    });
+  });
+  r.rate = r.planned && r.mWith ? r.inspected / r.planned : null;
+  r.sp = r.spark.map(function (x) { return x && x.d ? x.n / x.d : null; });
+  return r;
+}
+function mVisit(scs) {
+  var r = { exp: 0, done: 0, last: '', sp: [] };
+  var acc = [];
+  scs.forEach(function (sc) {
+    sc.visit.forEach(function (m, i) {
+      var cur = acc[i] || (acc[i] = { n: 0, d: 0 });
+      var pm = sc.pest[i];
+      var exp = m.hasPlan && pm.planned > 0 && (m.elapsed || m.status === 'done');
+      if (exp) { r.exp++; cur.d++; if (m.status === 'done') { r.done++; cur.n++; if ((m.end || m.start || m.ym) > r.last) r.last = m.end || m.start || m.ym; } }
+    });
+  });
+  r.rate = r.exp ? r.done / r.exp : null;
+  r.sp = acc.map(function (x) { return x && x.d ? x.n / x.d : null; });
+  return r;
+}
+function mGreen(scs) {
+  var r = { exp: 0, done: 0, miss: 0, mWith: 0, mExp: 0, sp: [] }, acc = [];
+  scs.forEach(function (sc) {
+    sc.green.forEach(function (m, i) {
+      var cur = acc[i] || (acc[i] = { n: 0, d: 0 }), has = false, e = 0, d = 0, x = 0, acts = 0;
+      Object.keys(m.groups).forEach(function (g) { var s = m.groups[g]; acts += s.acts; e += s.expected; d += s.done; x += s.miss; if (s.hasData) has = true; });
+      if (!acts) return;
+      if (m.elapsedDays > 0) r.mExp++;
+      if (has) { r.mWith++; r.exp += e; r.done += d; r.miss += x; cur.n += d; cur.d += e; }
+    });
+  });
+  r.rate = r.exp ? Math.min(1, r.done / r.exp) : null;
+  r.sp = acc.map(function (x) { return x && x.d ? Math.min(1, x.n / x.d) : null; });
+  return r;
+}
+function pct(r) { return r == null ? '–' : Math.round(Math.min(1, r) * 100); }
+function spark(sp) {
+  return '<div class="spark" aria-hidden="true">' + sp.map(function (v) { return '<span title="">' + (v == null ? '' : '<b style="height:' + Math.max(6, Math.round(Math.min(1, v) * 100)) + '%"></b>') + '</span>'; }).join('') + '</div>';
+}
+function scopesFor(sum) {
+  var k = S.scope === 'ALL' ? Object.keys(A.SCOPE) : [S.scope];
+  return k.map(function (x) { return { key: x, sc: sum.scopes[x] }; });
+}
+function kpiCard(cls, tag, title, mk, lbl, sub) {
+  // mk(scs) -> metrics ; sub(m) -> html
+  var sum = S.sum, list = scopesFor(sum), html;
+  if (list.length === 1) {
+    var m = mk([list[0].sc]);
+    html = '<div class="big">' + pct(m.rate) + '<small>' + (m.rate == null ? '' : '%') + '</small></div><div class="lbl">' + lbl + '</div>' + spark(m.sp) + '<div class="sub">' + sub(m) + '</div>';
+  } else {
+    html = '<div class="two">' + list.map(function (it) {
+      var m = mk([it.sc]); return '<div><div class="tiny b muted">' + A.SCOPE_S[it.key] + '</div><div class="big">' + pct(m.rate) + '<small>' + (m.rate == null ? '' : '%') + '</small></div><div class="lbl">' + lbl + '</div></div>';
+    }).join('') + '</div>' + spark(mk(list.map(function (x) { return x.sc; })).sp) +
+    '<div class="sub">' + list.map(function (it) { return '<b>' + A.SCOPE_S[it.key] + ':</b> ' + sub(mk([it.sc])); }).join('<br>') + '</div>';
+  }
+  return '<section class="card kpi ' + cls + '"><div class="tag"><i></i>' + tag + '</div><h3>' + title + '</h3>' + html + '</section>';
+}
+
+/* ---------- matrix ---------- */
+function cellPct(s) { return s && s.acts ? (s.hasData ? A.pctHtml(Math.min(s.done, s.expected), s.expected) : '<span class="pct none">–</span>') : '<span class="muted">·</span>'; }
+function matrix(key, sc) {
+  var rows = sc.pest.map(function (pm, i) {
+    var vm = sc.visit[i], gm = sc.green[i], cur = pm.current;
+    var planCell = pm.hasPlan && pm.planned ? 'W' + pm.plannedWeek + ' · ' + pm.planned + ' พื้นที่' : '<span class="muted">นอกรอบแผน</span>';
+    var dateTxt = vm.start ? A.fmtRange(vm.start, vm.end) : (vm.plannedStart ? 'กำหนด ' + A.fmtRange(vm.plannedStart, vm.plannedEnd) : '');
+    var visit = pm.hasPlan && pm.planned ? (vm.status ? A.statusChip(vm.status) : (pm.elapsed ? '<span class="chip r">ไม่มีบันทึก</span>' : '<span class="chip n">รอถึงกำหนด</span>')) + (dateTxt ? '<div class="tiny muted">' + dateTxt + '</div>' : '') : '';
+    var insp = pm.hasPlan && pm.planned ? (pm.inspected ? '<b>' + pm.inspected + '</b> / ' + pm.planned : '<span class="muted">' + (pm.elapsed && sc.pest.some(function (q) { return q.inspected; }) ? 'ไม่มีรายงาน' : '–') + '</span>') : '';
+    var found = pm.inspected ? (pm.foundUnits ? '<span class="chip r">' + pm.foundUnits + ' พื้นที่</span>' : '<span class="chip g">ไม่พบ</span>') : '';
+    var pc = A.PESTS.map(function (p) { return '<td class="c">' + (pm.inspected ? (pm.found[p] ? '<b style="color:var(--red)">' + pm.found[p] + '</b>' : '<span class="muted">0</span>') : '') + '</td>'; }).join('');
+    var g = gm.groups, wm = gm.groups.weekly.acts, mm = gm.groups.monthly.acts;
+    var note = [];
+    if (gm.notes.rain) note.push('ฝน/งดงาน ' + gm.notes.rain);
+    if (gm.headcountAvg) note.push('คนสวนเฉลี่ย ' + gm.headcountAvg);
+    return '<tr class="' + (cur ? 'cur ' : '') + (!pm.hasPlan && !gm.hasData ? 'nodata' : '') + '"><td class="b" style="white-space:nowrap">' + A.ym.label(pm.ym) + '</td><td>' + planCell + '</td><td>' + visit + '</td><td class="c">' + insp + '</td><td class="c">' + found + '</td>' + pc +
+      '<td>' + cellPct(g.sweep) + '</td><td>' + cellPct(g.water) + '</td>' + (key !== 'B150' ? '<td>' + cellPct(g.weekly) + '</td><td>' + cellPct(g.monthly) + '</td>' : '') +
+      '<td class="tiny muted">' + note.join(' · ') + '</td></tr>';
+  }).join('');
+  return '<div class="scopehead"><h2>' + A.SCOPE[key] + '</h2><div class="line"></div></div><div class="tblwrap"><table class="t"><thead><tr><th rowspan="2">เดือน</th><th colspan="2" class="c" style="border-left:1px solid var(--line)">② งานกำจัด (แผน/ผล)</th><th colspan="6" class="c" style="border-left:1px solid var(--line)">① ผลตรวจร่องรอย</th><th colspan="' + (key !== 'B150' ? 4 : 2) + '" class="c" style="border-left:1px solid var(--line)">พื้นที่สีเขียว (% ปฏิบัติ)</th><th rowspan="2">หมายเหตุ</th></tr>' +
+    '<tr><th>แผน</th><th>ผลการเข้า</th><th class="c">ตรวจ / แผน</th><th class="c">ผล</th>' + A.PESTS.map(function (p) { return '<th class="c">' + A.PEST[p] + '</th>'; }).join('') + '<th>กวาด</th><th>รดน้ำ</th>' + (key !== 'B150' ? '<th>รายสัปดาห์</th><th>รายเดือน</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+/* ---------- insights ---------- */
+function monthsList(arr) { var s = arr.slice(0, 4).map(A.ym.label).join(', '); return s + (arr.length > 4 ? ' และอีก ' + (arr.length - 4) + ' เดือน' : ''); }
+function insights(sum) {
+  var list = scopesFor(sum), cards = [];
+  var items = [];
+  list.forEach(function (it) {
+    var sc = it.sc, nm = A.SCOPE_S[it.key];
+    var noVisit = [], noInsp = [];
+    sc.pest.forEach(function (pm, i) {
+      if (!(pm.hasPlan && pm.planned && pm.elapsed)) return;
+      if (sc.visit[i].status !== 'done') noVisit.push(pm.ym);
+      if (!pm.inspected) noInsp.push(pm.ym);
+    });
+    if (noVisit.length) items.push(['r', '<b>' + nm + '</b> ยังไม่มีบันทึกการเข้ากำจัด ' + noVisit.length + ' เดือน (' + monthsList(noVisit) + ')']);
+    if (noInsp.length && noInsp.length === sc.pest.filter(function (pm) { return pm.hasPlan && pm.planned && pm.elapsed; }).length) items.push(['a', '<b>' + nm + '</b> ยังไม่เริ่มบันทึกผลตรวจร่องรอยในระบบ (แบบฟอร์ม 5.4(3)) — ไปที่เมนู 1 เพื่อบันทึก']);
+    else if (noInsp.length) items.push(['r', '<b>' + nm + '</b> ยังไม่มีรายงานตรวจร่องรอย ' + noInsp.length + ' เดือน (' + monthsList(noInsp) + ')']);
+    var gMissing = sc.green.filter(function (m) { return m.elapsedDays > 0 && !m.hasData && (m.groups.sweep.acts || m.groups.water.acts); }).map(function (m) { return m.ym; });
+    if (gMissing.length) items.push(['a', '<b>' + nm + '</b> ยังไม่มีบันทึกงานพื้นที่สีเขียว ' + gMissing.length + ' เดือน (' + monthsList(gMissing) + ')']);
+    var miss = 0; sc.green.forEach(function (m) { Object.keys(m.groups).forEach(function (g) { miss += m.groups[g].miss; }); });
+    if (miss) items.push(['a', '<b>' + nm + '</b> งานสีเขียวที่ไม่ได้ปฏิบัติ/ถูกงด รวม ' + miss + ' รายการ-วัน (เช่น ฝนตกหนัก)']);
+    var hs = sum.insights.hotspots[it.key] || [];
+    hs.slice(0, 3).filter(function (h) { return h.count >= 2; }).forEach(function (h) {
+      var pp = A.PESTS.filter(function (p) { return h.per[p]; }).map(function (p) { return A.PEST[p] + ' ' + h.per[p]; }).join(', ');
+      items.push(['r', '<b>' + nm + '</b> จุดเสี่ยงซ้ำ: ' + esc(h.floor ? h.floor + ' ' : '') + esc(h.name) + ' พบร่องรอย ' + h.count + ' เดือน (' + pp + ')']);
+    });
+  });
+  if (sum.insights.openFollowUps) items.push(['r', 'มีรายการพบสัตว์พาหะที่ <b>ยังไม่บันทึกการแก้ไข ' + sum.insights.openFollowUps + ' รายการ</b> — <a href="#/work" data-act="work.gofollow">ไปที่หน้าติดตามการแก้ไข</a>']);
+  if (!items.length) items.push(['g', 'ไม่พบประเด็นค้างในช่วงเวลาที่เลือก']);
+  cards.push('<section class="card ins"><h3>ประเด็นที่ควรติดตาม</h3><ul>' + items.map(function (i) { return '<li><span class="dot ' + (i[0] === 'r' ? 'r' : i[0] === 'g' ? 'g' : '') + '"></span><span>' + i[1] + '</span></li>'; }).join('') + '</ul></section>');
+  // pest mix
+  var tot = { rat: 0, roach: 0, termite: 0, ant: 0 }, any = 0;
+  list.forEach(function (it) { it.sc.pest.forEach(function (m) { A.PESTS.forEach(function (p) { tot[p] += m.found[p]; any += m.found[p]; }); }); });
+  var mx = Math.max.apply(null, A.PESTS.map(function (p) { return tot[p]; }).concat([1]));
+  cards.push('<section class="card ins pestbars"><h3>สัดส่วนชนิดสัตว์พาหะที่พบ (จำนวนพื้นที่-เดือน)</h3>' + (any ? A.PESTS.map(function (p) { return '<div class="pb"><span>' + A.PEST[p] + '</span><div class="tr2"><b style="width:' + Math.round(tot[p] * 100 / mx) + '%"></b></div><b class="tr">' + tot[p] + '</b></div>'; }).join('') + '<div class="tiny muted mt">รวม ' + any + ' ครั้ง จากผลตรวจที่บันทึกไว้ในช่วงนี้</div>' : '<div class="empty">ไม่มีผลตรวจที่พบสัตว์พาหะ</div>') + '</section>');
+  // hotspots table
+  var hrows = [];
+  list.forEach(function (it) { (sum.insights.hotspots[it.key] || []).slice(0, 5).forEach(function (h) { hrows.push([it.key, h]); }); });
+  hrows.sort(function (a, b) { return b[1].count - a[1].count; });
+  cards.push('<section class="card ins"><h3>จุดเสี่ยงที่พบซ้ำ (5 อันดับแรกของแต่ละอาคาร)</h3>' + (hrows.length ? '<table class="t"><tbody>' + hrows.slice(0, 8).map(function (r) {
+    var h = r[1]; return '<tr><td>' + esc((h.floor ? h.floor + ' ' : '') + h.name) + '<div class="tiny muted">' + A.SCOPE_S[r[0]] + '</div></td><td class="c"><span class="chip ' + (h.count >= 3 ? 'r' : 'a') + '">' + h.count + ' เดือน</span></td><td class="tiny">' + A.PESTS.filter(function (p) { return h.per[p]; }).map(function (p) { return A.PEST[p] + ' ' + h.per[p]; }).join(', ') + '</td></tr>';
+  }).join('') + '</tbody></table>' : '<div class="empty">ยังไม่มีข้อมูล</div>') + '</section>');
+  return '<div class="insights mt2">' + cards.join('') + '</div>';
+}
+
+function draw() {
+  var sum = S.sum, fy = S.dashFY;
+  var v1 = function (m) { return 'ตรวจ ' + m.inspected.toLocaleString() + ' / ' + m.planned.toLocaleString() + ' พื้นที่-เดือน · พบร่องรอย ' + m.found + ' · มีรายงาน ' + m.mWith + '/' + m.mExp + ' เดือน'; };
+  var v2 = function (m) { return 'เข้าดำเนินการ ' + m.done + ' / ' + m.exp + ' เดือน' + (m.last && m.last.length > 7 ? ' · ล่าสุด ' + A.fmtDate(m.last) : ''); };
+  var v3 = function (m) { return 'ปฏิบัติ ' + m.done.toLocaleString() + ' / ' + m.exp.toLocaleString() + ' ครั้ง · มีบันทึก ' + m.mWith + '/' + m.mExp + ' เดือน'; };
+  var head = '<div class="row noprint" style="margin-bottom:14px"><select data-chg="dash.fy" aria-label="ปีงบประมาณ">' + A.opts(fyOptions(), fy) + '</select>' + A.scopeSeg('dash.scope', S.scope, true) + '<span class="grow"></span><button class="btn" data-act="dash.print">🖨 พิมพ์สรุป</button></div>';
+  var printHead = '<div class="printonly">' + A.formHead({ form: 'สรุปแผนและผลการดำเนินงาน', title: 'สรุปแผนและผลการดำเนินงานด้านสิ่งแวดล้อม ปีงบประมาณ ' + fy, sub: S.boot.config.orgName + ' — ' + (S.scope === 'ALL' ? Object.keys(A.SCOPE).map(function (k) { return A.SCOPE[k]; }).join(', ') : A.SCOPE[S.scope]) }) + '</div>';
+  var kp = '<div class="kpis">' +
+    kpiCard('k1', '① แผนควบคุมสัตว์พาหะ', 'ผลตรวจร่องรอย (ตรวจตามแผน)', mPest, 'ตรวจแล้วเทียบแผน', v1) +
+    kpiCard('k2', '② งานป้องกัน/กำจัด', 'เข้ากำจัดสัตว์พาหะตามแผนรายปี', mVisit, 'เข้าดำเนินการตามรอบ', v2) +
+    kpiCard('k3', '③ พื้นที่สีเขียว', 'ผลปฏิบัติงานทำความสะอาด/ดูแลสวน', mGreen, 'ปฏิบัติตามแผน', v3) + '</div>';
+  var mats = scopesFor(sum).map(function (it) { return matrix(it.key, it.sc); }).join('');
+  var note = '<p class="tiny muted mt">หมายเหตุ: เปอร์เซ็นต์คิดจากเดือนที่ถึงกำหนดแล้วเทียบกับที่บันทึกในระบบ — เดือนที่ยังไม่มีบันทึกจึงทำให้ตัวเลขต่ำลง ไม่ได้หมายความว่าไม่ได้ดำเนินงาน · “ผลตรวจ” P = พบสัตว์พาหะ, x = ไม่พบ</p>';
+  A.setMain('ภาพรวมแผนและผลการดำเนินงาน', head + printHead + kp + mats + insights(sum) + note);
+}
+
+A.pages.dash = {
+  render: function () {
+    if (!S.dashFY) S.dashFY = defaultFY();
+    return A.api('getSummary', A.ym.fyStart(S.dashFY), 12).then(function (sum) { S.sum = sum; draw(); });
+  }
+};
+A.acts['dash.scope'] = function (el) { S.scope = el.getAttribute('data-v'); draw(); };
+A.acts['dash.print'] = function () { A.print(); };
+A.acts['work.gofollow'] = function () { S.workTab = 'follow'; location.hash = '#/work'; };
+A.chg['dash.fy'] = function (el) { S.dashFY = +el.value; A.route(); };
+})();
+</script>

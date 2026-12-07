@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ช่วยเหลือและสอบถาม · green-env</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#051634">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#eef4fc;--surface:#fff;--ink:#0a1a33;--muted:#3c4e68;--line:#d0def1;--brand:#0b5fae;--soft:#e0ecfb}
+  @media (prefers-color-scheme:dark){:root{--bg:#06122a;--surface:#0c1d3d;--ink:#e8f0ff;--muted:#a9bbd8;--line:#1e3866;--brand:#3b9cf0;--soft:#123361}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Prompt',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+  h1,h2{font-family:'Kanit','Prompt',sans-serif;font-weight:600;line-height:1.3}
+  a{color:var(--brand)}
+  .wrap{max-width:860px;margin:0 auto;padding:0 18px}
+  header{background:linear-gradient(160deg,#0a2f6b,#051634);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 26px}
+  header a{color:#d7e3f6;text-decoration:none}
+  header h1{margin:14px 0 4px;font-size:1.8rem}
+  header p{margin:0 0 16px;color:#c5d6f0}
+  #q{width:100%;font:1rem 'Prompt',sans-serif;padding:13px 16px;border-radius:14px;border:0;background:#fff;color:#0a1a33}
+  #q:focus-visible,summary:focus-visible,.chips a:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+  .chips a{display:block;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 14px;text-decoration:none;font-size:.9rem}
+  h2{font-size:1.25rem;margin:30px 0 12px;scroll-margin-top:12px}
+  details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 18px;margin-bottom:10px}
+  summary{cursor:pointer;padding:14px 0;font-weight:600}
+  details>div{padding-bottom:12px;color:var(--muted)}
+  details p,details ol,details ul{margin:0 0 10px}
+  li{margin:4px 0}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:.92rem;margin-bottom:10px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft);color:var(--ink)}
+  code{background:var(--soft);border-radius:6px;padding:1px 6px;color:var(--ink)}
+  .note{background:var(--soft);border-radius:12px;padding:10px 14px;color:var(--ink)}
+  #none{margin-top:26px}
+  footer{margin-top:34px;border-top:1px solid var(--line);padding:22px 0 calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-size:.9rem}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a href="./">← กลับหน้าแรก</a>
+    <h1>ช่วยเหลือและสอบถาม</h1>
+    <p>พิมพ์คำที่ต้องการค้นหา เช่น PIN, ผู้ดูแล, พิมพ์, ติดตั้ง</p>
+    <input id="q" type="search" placeholder="ค้นหาคำถาม…" aria-label="ค้นหาคำถาม">
+  </div>
+</header>
+
+<main class="wrap">
+  <ul class="chips">
+    <li><a href="#login">การเข้าใช้งาน</a></li>
+    <li><a href="#admin">ผู้ดูแลระบบ</a></li>
+    <li><a href="#record">การบันทึกข้อมูล</a></li>
+    <li><a href="#trouble">แก้ปัญหา</a></li>
+  </ul>
+
+  <section>
+    <h2 id="login">การเข้าใช้งาน</h2>
+    <details><summary>เข้าสู่ระบบอย่างไร</summary><div>
+      <ol><li>ที่หน้าแรกกด <b>เข้าสู่ระบบ</b></li><li>กรอกรหัสเจ้าหน้าที่ 7 หลัก</li><li>ถ้ารหัสนั้นมี PIN ระบบจะแสดงช่องให้กรอก PIN ต่อ</li></ol>
+    </div></details>
+    <details><summary>มีผู้ใช้กี่ประเภท ทำอะไรได้บ้าง</summary><div>
+      <div class="tbl"><table>
+        <tr><th>บทบาท</th><th>ทำอะไรได้</th><th>ต้องใช้</th></tr>
+        <tr><td>ผู้ชมอย่างเดียว</td><td>ดูและพิมพ์</td><td>รหัส</td></tr>
+        <tr><td>ผู้บันทึกข้อมูล</td><td>บันทึกเฉพาะระบบและอาคารที่ได้รับสิทธิ์</td><td>รหัส + PIN</td></tr>
+        <tr><td>ผู้ดูแลระบบ</td><td>ทุกระบบ ทุกอาคาร จัดการผู้ใช้และตั้งค่า</td><td>รหัส + PIN</td></tr>
+      </table></div>
+    </div></details>
+    <details><summary>เข้าได้แต่บันทึกไม่ได้ (ขึ้นว่าโหมดดูอย่างเดียว)</summary><div>
+      <p>รหัสนั้นยังไม่ได้รับสิทธิ์บันทึก ให้ผู้ดูแลระบบเพิ่มเป็น “ผู้บันทึกข้อมูล” พร้อมตั้ง PIN แล้วเข้าสู่ระบบใหม่ (กดชื่อผู้ใช้มุมขวาบน → <b>เข้าสู่ระบบด้วยรหัสอื่น</b>)</p>
+    </div></details>
+    <details><summary>เปลี่ยน PIN หรือออกจากระบบ</summary><div>
+      <p>กดชื่อผู้ใช้มุมขวาบน แล้วเลือก <b>เปลี่ยน PIN ของฉัน</b> หรือ <b>ออกจากระบบ</b> PIN เป็นตัวเลข 4–8 หลัก ถ้าใช้เครื่องส่วนกลางให้ออกจากระบบทุกครั้ง</p>
+    </div></details>
+  </section>
+
+  <section>
+    <h2 id="admin">ผู้ดูแลระบบ</h2>
+    <details><summary>ผู้ดูแลระบบเข้าใช้งานอย่างไร</summary><div>
+      <ol><li>กด <b>เข้าสู่ระบบ</b> ใช้หน้าเดียวกับเจ้าหน้าที่ทั่วไป</li><li>กรอกรหัสผู้ดูแล 7 หลัก</li><li>กรอก PIN เมื่อระบบถาม</li></ol>
+      <p>เมื่อเข้าแล้วจะเห็นเมนู <b>ผู้ใช้และสิทธิ์</b> และ <b>ตั้งค่าระบบ</b></p>
+      <p><b>ครั้งแรกหลังติดตั้ง:</b> เจ้าของสคริปต์รันฟังก์ชัน <code>setup</code> ใน Apps Script แล้วดูรหัสและ PIN เริ่มต้นใน Execution log จากนั้นเพิ่มรหัสจริงของผู้ดูแล และปิดใช้งานรหัสเริ่มต้น</p>
+    </div></details>
+    <details><summary>เพิ่มผู้บันทึกข้อมูลอย่างไร</summary><div>
+      <ol><li>เมนู <b>ผู้ใช้และสิทธิ์</b> → <b>+ เพิ่มผู้บันทึกข้อมูล</b></li><li>กรอกรหัสเจ้าหน้าที่ 7 หลักและชื่อ</li><li>เลือกระบบ (① ② ③) และอาคาร</li><li>ตั้ง PIN หรือกด <b>สุ่ม PIN</b> แล้วบันทึก</li><li>แจ้งรหัสและ PIN ให้เจ้าตัว หลังปิดหน้าต่างจะดู PIN ไม่ได้อีก</li></ol>
+    </div></details>
+    <details><summary>เพิ่มผู้ดูแลระบบอีกคน หรือปิดสิทธิ์คนที่ย้ายงาน</summary><div>
+      <p>ที่ <b>ผู้ใช้และสิทธิ์</b> เพิ่มหรือแก้ไขรหัส เลือกบทบาท “ผู้ดูแลระบบ” และตั้ง PIN ส่วนคนที่ย้ายงานให้เอาเครื่องหมาย <b>เปิดใช้งาน</b> ออก เครื่องที่ล็อกอินค้างไว้จะออกจากระบบ ระบบบังคับให้มีผู้ดูแลที่ใช้งานได้อย่างน้อย 1 คน</p>
+    </div></details>
+    <details><summary>ผู้ดูแลระบบลืม PIN</summary><div>
+      <p>ถ้ามีผู้ดูแลคนอื่น ให้คนนั้นตั้ง PIN ใหม่ที่ <b>ผู้ใช้และสิทธิ์</b></p>
+      <p>ถ้าไม่มี ให้เจ้าของสคริปต์เปิด Apps Script เลือกฟังก์ชัน <code>resetAdminPin</code> → <b>Run</b> แล้วดูรหัสและ PIN ใหม่ใน Execution log</p>
+      <p class="note">ฟังก์ชันนี้รีเซ็ตผู้ดูแล “แถวแรก” ในตารางผู้ใช้ และเปิดใช้งานรหัสนั้นอีกครั้ง แม้เคยปิดไว้ เข้าระบบได้แล้วให้ตรวจที่ ผู้ใช้และสิทธิ์</p>
+    </div></details>
+    <details><summary>เพิ่มอาคาร หน่วยงาน หรือพื้นที่ใหม่อย่างไร</summary><div>
+      <p><b>อาคาร/หน่วยงานใหม่</b> (เช่น ศูนย์ส่งเสริมฟื้นฟูสุขภาพผู้สูงอายุบางพระ):</p>
+      <ol><li>ตั้งค่าระบบ → <b>อาคาร/หน่วยงาน</b> → <b>+ เพิ่มอาคาร/หน่วยงาน</b></li><li>แท็บ <b>พื้นที่ตรวจ</b> เลือกหน่วยงานนั้น แล้วเพิ่มห้อง/จุด</li><li>แท็บ <b>ปีแผนงาน</b> สร้างแผน</li><li>แท็บ <b>ผู้ใช้และสิทธิ์</b> ให้สิทธิ์ผู้บันทึกข้อมูล</li></ol>
+      <p>หน่วยงานใหม่มีแบบ 5.4.1 ของตัวเอง เพิ่มกิจกรรมที่แท็บ <b>กิจกรรมพื้นที่สีเขียว</b> แล้วเลือกใบที่ปุ่มด้านบนของระบบ ③</p>
+      <p><b>ห้อง/จุดในอาคารเดิม</b> เพิ่มที่แท็บ <b>พื้นที่ตรวจ</b> ได้เลย</p>
+    </div></details>
+    <details><summary>ตั้งค่าอะไรได้บ้าง</summary><div>
+      <p>ข้อมูลหน่วยงาน, ผู้ใช้และสิทธิ์, ปีแผนงาน, กิจกรรมพื้นที่สีเขียว, พื้นที่ตรวจ, ประวัติการเข้าใช้ และประวัติการแก้ไข</p>
+      <p>ถ้าไม่ต้องการให้รหัสที่ไม่ได้ลงทะเบียนเข้าดูได้ ให้ปิดที่ <b>ข้อมูลหน่วยงาน</b> และตั้งเวลาจำการเข้าสู่ระบบได้ 1–72 ชั่วโมงในหน้าเดียวกัน</p>
+    </div></details>
+  </section>
+
+  <section>
+    <h2 id="record">การบันทึกข้อมูล</h2>
+    <details><summary>บันทึกผลตรวจร่องรอยสัตว์พาหะ (ระบบ ①)</summary><div>
+      <p>เปิดระบบ ① เลือกอาคารและเดือน แล้วแตะหรือลากในตาราง <b>P</b> = พบ, <b>x</b> = ไม่พบ ปุ่ม <b>เติม x ช่องที่ว่าง</b> ช่วยลงจุดที่ไม่พบ จุดที่พบให้บันทึกการจัดการแก้ไขด้วย</p>
+    </div></details>
+    <details><summary>แผนเข้ากำจัดและติดตามการแก้ไข (ระบบ ②)</summary><div>
+      <p>กำหนดแผนรายปี 12 เดือน × 4 สัปดาห์ บันทึกการเข้าดำเนินการรายเดือน และบันทึกการแก้ไขจุดที่พบจนปิดงาน</p>
+    </div></details>
+    <details><summary>แผนพื้นที่สีเขียว (ระบบ ③)</summary><div>
+      <p>กด <b>สร้างแผนเดือนนี้ตามกฎของกิจกรรม</b> แล้วลงผลในตารางรายวัน เพิ่มจำนวนคนสวน ผู้ตรวจสอบ และหมายเหตุได้</p>
+    </div></details>
+    <details><summary>พิมพ์แบบฟอร์มหรือส่งออกข้อมูล</summary><div>
+      <p>กดปุ่ม <b>🖨 พิมพ์</b> ในหน้าที่ต้องการ (เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์ได้) ผลตรวจร่องรอยมีปุ่ม <b>ส่งออกเป็นชีต Google</b> สำหรับผู้มีสิทธิ์บันทึก</p>
+    </div></details>
+    <details><summary>เปอร์เซ็นต์ในหน้าภาพรวมต่ำกว่าที่ทำจริง</summary><div>
+      <p>คิดจากเดือนที่ถึงกำหนดแล้วเทียบกับที่บันทึกในระบบ เดือนที่ยังไม่ได้ลงข้อมูลจึงทำให้ตัวเลขต่ำลง</p>
+    </div></details>
+  </section>
+
+  <section>
+    <h2 id="trouble">แก้ปัญหา</h2>
+    <details><summary>กรอก PIN ผิดจนถูกล็อก</summary><div>
+      <p>ผิดครบ 5 ครั้งจะล็อก 15 นาที รอแล้วลองใหม่ หรือให้ผู้ดูแลระบบตั้ง PIN ใหม่</p>
+    </div></details>
+    <details><summary>ขึ้นว่า “รหัสนี้ถูกปิดการใช้งาน” หรือ “ยังไม่ได้ลงทะเบียน”</summary><div>
+      <p>ติดต่อผู้ดูแลระบบเพื่อเปิดใช้งานหรือเพิ่มรหัส</p>
+    </div></details>
+    <details><summary>หน้าระบบไม่ขึ้น หรือค้างที่ “กำลังเปิดระบบ”</summary><div>
+      <ol><li>ตรวจอินเทอร์เน็ต</li><li>กด <b>โหลดใหม่</b> ที่แถบด้านบน</li><li>ปิดแอปแล้วเปิดใหม่ หรือลองเบราว์เซอร์ Chrome / Safari</li><li>ถ้ายังไม่ได้ แจ้งผู้ดูแลระบบพร้อมภาพหน้าจอ</li></ol>
+    </div></details>
+    <details><summary>ติดตั้งเป็นแอปบนมือถือ</summary><div>
+      <ul><li><b>Android (Chrome):</b> เมนู ⋮ → ติดตั้งแอป</li><li><b>iPhone / iPad (Safari):</b> ปุ่มแชร์ → เพิ่มไปยังหน้าจอโฮม</li><li><b>คอมพิวเตอร์ (Chrome / Edge):</b> ไอคอนติดตั้งท้ายช่องที่อยู่เว็บ</li></ul>
+    </div></details>
+  </section>
+
+  <p id="none" class="note" role="status" hidden>ไม่พบคำถามที่ตรงกับคำค้น ลองใช้คำที่สั้นลง หรือสอบถามผู้ดูแลระบบ</p>
+</main>
+
+<footer>
+  <div class="wrap">ไม่พบคำตอบ: สอบถามผู้ดูแลระบบของหน่วยงาน แจ้งรหัสเจ้าหน้าที่ หน้าที่ใช้ และข้อความที่ขึ้น <b>ห้ามส่ง PIN ให้ใคร</b></div>
+</footer>
+
+<script>
+(function () {
+  var q = document.getElementById('q');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main section'));
+  q.addEventListener('input', function () {
+    var k = q.value.trim().toLowerCase(), total = 0;
+    sections.forEach(function (s) {
+      var shown = 0;
+      s.querySelectorAll('details').forEach(function (d) {
+        var hit = !k || d.textContent.toLowerCase().indexOf(k) >= 0;
+        d.hidden = !hit; d.open = !!k && hit;
+        if (hit) shown++;
+      });
+      s.hidden = !shown; total += shown;
+    });
+    document.getElementById('none').hidden = total > 0;
+  });
+})();
+</script>
+</body>
+</html>

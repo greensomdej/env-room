@@ -1,0 +1,317 @@
+<script>
+(function () {
+'use strict';
+var A = window.A = { pages: {}, acts: {}, chg: {}, S: { boot: null, scope: 'ALL' } };
+var S = A.S;
+
+/* ------------------------------------------------ helpers */
+A.TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+A.TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+A.TH_D = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+A.SCOPE = { GEN: 'อาคารทั่วไป', B150: 'อาคารศรีสวรินทิรานุสรณ์ ๑๕๐ ปี' };
+A.SCOPE_S = { GEN: 'อาคารทั่วไป', B150: 'อาคาร 150 ปี' };
+/* รวมอาคาร/หน่วยงานที่ผู้ดูแลเพิ่มเอง เข้ากับอาคารหลัก */
+A.setAreas = function (areas) {
+  A.SCOPE = { GEN: 'อาคารทั่วไป', B150: 'อาคารศรีสวรินทิรานุสรณ์ ๑๕๐ ปี' };
+  A.SCOPE_S = { GEN: 'อาคารทั่วไป', B150: 'อาคาร 150 ปี' };
+  A.AREA = {};
+  (areas || []).forEach(function (a) { A.SCOPE[a.id] = a.name; A.SCOPE_S[a.id] = a.short || a.name; A.AREA[a.id] = a; });
+  // อาคารที่เคยเลือกไว้ถูกซ่อนไปแล้ว ให้กลับไปค่าเริ่มต้น
+  [[S, 'scope', 'ALL'], [S.pest, 'scope', 'B150'], [S.work, 'scope', 'B150'], [S.work, 'fscope', 'ALL'], [S.settings, 'uscope', 'B150']].forEach(function (x) {
+    if (x[0] && x[0][x[1]] !== 'ALL' && !A.SCOPE[x[0][x[1]]]) x[0][x[1]] = x[2];
+  });
+  if (S.green && S.green.area && !A.AREA[S.green.area]) S.green.area = '';
+};
+A.signers = function (scope) { var s = S.boot.config.signers; return s[scope === 'B150' ? 'pest150' : scope === 'GEN' ? 'pestGEN' : 'pest_' + scope] || []; };
+A.division = function (scope) { var c = S.boot.config; return scope === 'GEN' ? c.divisionGEN : scope === 'B150' ? c.divisionB150 : (A.AREA[scope] || {}).division || ''; };
+A.areaChip = function (scope) { return scope && scope !== 'GEN' && A.SCOPE_S[scope] ? ' <span class="chip t tiny">' + A.esc(scope === 'B150' ? '150 ปี' : A.SCOPE_S[scope]) + '</span>' : ''; };
+A.PEST = { rat: 'หนู', roach: 'แมลงสาบ', termite: 'ปลวก', ant: 'มด' };
+A.PESTS = ['rat', 'roach', 'termite', 'ant'];
+A.VSTAT = { planned: ['ตามแผน', 'b'], done: ['เข้าดำเนินการแล้ว', 'g'], postponed: ['เลื่อน', 'a'], cancelled: ['ยกเลิก', 'r'] };
+A.GROUPS = { sweep: 'กวาดใบไม้/ขยะ', water: 'รดน้ำ', weekly: 'รายสัปดาห์', monthly: 'รายเดือน' };
+A.$ = function (s, el) { return (el || document).querySelector(s); };
+A.$$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+A.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var esc = A.esc;
+A.pad = function (n) { return (n < 10 ? '0' : '') + n; };
+A.ym = {
+  parse: function (ym) { var p = String(ym).split('-'); return { y: +p[0], m: +p[1] }; },
+  add: function (ym, n) { var o = A.ym.parse(ym), t = o.y * 12 + o.m - 1 + n; return Math.floor(t / 12) + '-' + A.pad(t % 12 + 1); },
+  idx: function (ym) { var o = A.ym.parse(ym); return o.y * 12 + o.m - 1; },
+  label: function (ym) { var o = A.ym.parse(ym); return A.TH_MS[o.m - 1] + ' ' + String(o.y).slice(2); },
+  long: function (ym) { var o = A.ym.parse(ym); return A.TH_M[o.m - 1] + ' ' + o.y; },
+  days: function (ym) { var o = A.ym.parse(ym); return new Date(o.y - 543, o.m, 0).getDate(); },
+  dow: function (ym, d) { var o = A.ym.parse(ym); return new Date(o.y - 543, o.m - 1, d).getDay(); },
+  fy: function (ym) { var o = A.ym.parse(ym); return o.m >= 10 ? o.y + 1 : o.y; },
+  fyStart: function (fy) { return (fy - 1) + '-10'; }
+};
+A.fmtDate = function (iso) { if (!iso) return ''; var p = String(iso).split('-'); if (p.length < 3) return iso; return (+p[2]) + ' ' + A.TH_MS[+p[1] - 1] + ' ' + String((+p[0]) + 543).slice(2); };
+A.fmtRange = function (a, b) {
+  if (!a) return ''; if (!b || b === a) return A.fmtDate(a);
+  var p = a.split('-'), q = b.split('-');
+  if (p[0] === q[0] && p[1] === q[1]) return (+p[2]) + '–' + (+q[2]) + ' ' + A.TH_MS[+p[1] - 1] + ' ' + String((+p[0]) + 543).slice(2);
+  return A.fmtDate(a) + ' – ' + A.fmtDate(b);
+};
+/* สิทธิ์บันทึก: A.canEdit() = มีสิทธิ์บันทึกอะไรสักอย่าง · A.canEdit('green','GEN') = บันทึกระบบ③ อาคารทั่วไปได้ไหม */
+A.canEdit = function (sys, scope) {
+  if (!S.boot) return false; var u = S.boot.user;
+  if (u.role === 'admin') return true; if (u.role !== 'editor') return false;
+  var p = u.perms || { sys: [], scopes: [] };
+  if (!sys) return p.sys.length > 0 && p.scopes.length > 0;
+  if (p.sys.indexOf(sys) < 0) return false;
+  if (!scope || scope === 'ALL') return p.scopes.length > 0;
+  return p.scopes.indexOf(scope) >= 0;
+};
+A.ROLE_TH = { admin: 'ผู้ดูแลระบบ', editor: 'ผู้บันทึกข้อมูล', viewer: 'ผู้ชมอย่างเดียว' };
+A.SYS_S = { pest: '①', work: '②', green: '③' };
+A.permText = function (u) {
+  if (u.role === 'admin') return 'บันทึกได้ทุกระบบ ทุกอาคาร และตั้งค่าระบบ';
+  if (u.role !== 'editor') return 'ดูและพิมพ์ได้อย่างเดียว';
+  var p = u.perms || { sys: [], scopes: [] };
+  return 'บันทึก ' + p.sys.map(function (x) { return A.SYS_S[x]; }).join(' ') + ' · ' + p.scopes.map(function (x) { return A.SCOPE_S[x]; }).join(' / ');
+};
+A.isAdmin = function () { return S.boot && S.boot.user.role === 'admin'; };
+A.pctClass = function (p) { return p == null ? 'none' : p >= 90 ? 'hi' : p >= 70 ? 'mid' : 'lo'; };
+A.pctHtml = function (num, den) {
+  if (!den) return '<span class="pct none">–</span>';
+  var p = Math.round(num * 100 / den);
+  return '<span class="pct ' + A.pctClass(p) + '">' + p + '%</span><span class="minibar"><b style="width:' + Math.min(100, p) + '%"></b></span>';
+};
+A.opts = function (list, sel) { return list.map(function (o) { var v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join(''); };
+A.csv = function (s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+
+/* ------------------------------------------------ api / feedback */
+var busy = 0, lastErr = false;
+A.setChip = function () {
+  var el = A.$('#savechip'); if (!el) return;
+  el.className = 'savechip' + (busy > 0 ? ' busy' : lastErr ? ' err' : '');
+  el.textContent = busy > 0 ? 'กำลังบันทึก…' : lastErr ? 'บันทึกไม่สำเร็จ — แก้ไขอีกครั้งเพื่อลองใหม่' : 'บันทึกอัตโนมัติแล้ว ✓';
+};
+A.busy = function (d, ok) { busy += d; if (d < 0) lastErr = (ok === false); A.setChip(); };
+/* ---- token (รหัสเจ้าหน้าที่ + PIN) ---- */
+A.TOKKEY = 'sri_env_tok_v1';
+A.token = (function () { try { return localStorage.getItem(A.TOKKEY) || ''; } catch (e) { return ''; } })();
+A.setToken = function (t) { A.token = t || ''; try { if (t) localStorage.setItem(A.TOKKEY, t); else localStorage.removeItem(A.TOKKEY); } catch (e) {} };
+A.raw = function (name, args) {
+  return new Promise(function (res, rej) {
+    google.script.run.withSuccessHandler(res).withFailureHandler(function (e) { rej(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + ((e && e.message) || e))); }).rpc(name, args, A.token);
+  });
+};
+A.api = function (name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return A.raw(name, args).then(function (r) {
+    if (r && r.ok) return r.data;
+    var msg = (r && r.error) || 'เกิดข้อผิดพลาด';
+    if (/^AUTH:/.test(msg)) { A.setToken(''); A.showLogin(msg.replace(/^AUTH:\s*/, '')); var e = new Error(''); e.auth = true; throw e; }
+    A.toast(msg, 'err'); throw new Error(msg);
+  }, function (e) { A.toast(e.message, 'err'); throw e; });
+};
+/* ---- หน้าเข้าสู่ระบบ ---- */
+A.showLogin = function (msg) {
+  var g = A.$('#gate'); if (!g) { g = document.createElement('div'); g.id = 'gate'; document.body.appendChild(g); }
+  g.hidden = false; document.body.classList.add('locked');
+  g.innerHTML = '<div class="g-mark" aria-hidden="true">Green Somdej</div><form class="g-card" id="gform" autocomplete="off" novalidate>' +
+    '<div class="g-logo" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4C10 4 5 9 5 15c0 1.5.4 2.8 1 4 1.2-4 4-7 8-9-3.5 3-5.5 6-6.3 10 .9.4 1.9.6 3 .6 6 0 9.3-5 9.3-12.6z"/></svg></div>' +
+    '<h1>ระบบบริหารจัดการสิ่งแวดล้อม</h1><p>รพ.สมเด็จพระบรมราชเทวี ณ ศรีราชา · สำนักงานสีเขียว</p>' +
+    '<label for="g_code">รหัสเจ้าหน้าที่ 7 หลัก</label><input id="g_code" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="username" placeholder="•••••••">' +
+    '<div id="g_pinbox" hidden><label for="g_pin" id="g_pinlbl">PIN</label><input id="g_pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="••••"></div>' +
+    '<button type="submit" id="g_btn">เข้าสู่ระบบ</button><div class="g-msg" role="alert" id="g_msg">' + esc(msg || '') + '</div>' +
+    '<div class="g-roles"><div><b>👁 ผู้ชม</b><span>รหัสอย่างเดียว</span></div><div><b>✏️ ผู้บันทึกข้อมูล</b><span>รหัส + PIN</span></div><div><b>🛠 ผู้ดูแลระบบ</b><span>รหัส + PIN</span></div></div>' +
+    '<details class="g-help"><summary>ผู้ดูแลระบบเข้าทางไหน?</summary><p>กรอกรหัสผู้ดูแล แล้วระบบจะถาม PIN ต่อเอง<br><b>ครั้งแรกหลังติดตั้ง:</b> ใช้รหัสและ PIN ที่แสดงใน <i>Execution log</i> ตอนรัน <code>setup</code> ใน Apps Script<br><b>ลืม PIN:</b> ใน Apps Script เลือกฟังก์ชัน <code>resetAdminPin</code> → Run แล้วดู PIN ใหม่ใน Execution log</p></details>' +
+    (window.GASMock ? '<div class="g-demo">โหมดสาธิต: ผู้ดูแล <b>9999999</b> PIN <b>123456</b> · ผู้บันทึก <b>1111111</b> PIN <b>1111</b> · หรือรหัส 7 หลักใดก็ได้เพื่อดูอย่างเดียว</div>' : '') + '</form>';
+  var code = A.$('#g_code'), pin = A.$('#g_pin'), box = A.$('#g_pinbox'), btn = A.$('#g_btn'), m = A.$('#g_msg');
+  code.addEventListener('input', function () { code.value = code.value.replace(/\D/g, '').slice(0, 7); if (!box.hidden) { box.hidden = true; pin.value = ''; } });
+  setTimeout(function () { code.focus(); }, 50);
+  A.$('#gform').addEventListener('submit', function (e) {
+    e.preventDefault(); m.textContent = '';
+    if (!/^\d{7}$/.test(code.value)) { m.textContent = 'กรุณากรอกรหัสเจ้าหน้าที่เป็นตัวเลข 7 หลัก'; code.focus(); return; }
+    if (!box.hidden && !pin.value) { m.textContent = 'กรุณากรอก PIN'; pin.focus(); return; }
+    btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ…';
+    A.raw('login', [code.value, box.hidden ? '' : pin.value]).then(function (r) {
+      btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ';
+      if (!r.ok) { m.textContent = r.error; if (!box.hidden) { pin.value = ''; pin.focus(); } return; }
+      if (r.data.needPin) { box.hidden = false; A.$('#g_pinlbl').textContent = 'สวัสดี ' + r.data.name + ' — กรุณากรอก PIN'; pin.focus(); return; }
+      A.setToken(r.data.token); g.hidden = true; g.innerHTML = ''; document.body.classList.remove('locked'); A.start();
+    }, function (err) { btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ'; m.textContent = err.message; });
+  });
+};
+A.logout = function (msg) { A.setToken(''); S.boot = null; A.$('#main').innerHTML = ''; A.showLogin(msg || 'ออกจากระบบแล้ว'); };
+A.acts['auth.logout'] = function () { A.confirm('ออกจากระบบบนเครื่องนี้?', 'ออกจากระบบ').then(function (ok) { if (ok) A.logout(); }); };
+A.acts['auth.pin'] = function () {
+  A.modal({ title: 'เปลี่ยน PIN ของฉัน', body: '<label class="f">PIN เดิม</label><input type="password" inputmode="numeric" id="cp_o"><label class="f mt">PIN ใหม่ (ตัวเลข 4–8 หลัก)</label><input type="password" inputmode="numeric" id="cp_n"><label class="f mt">ยืนยัน PIN ใหม่</label><input type="password" inputmode="numeric" id="cp_c">', actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      var n = A.$('#cp_n', bk).value; if (n !== A.$('#cp_c', bk).value) return A.toast('PIN ใหม่ทั้งสองช่องไม่ตรงกัน', 'err');
+      A.api('changeMyPin', A.$('#cp_o', bk).value, n).then(function (r) { A.setToken(r.token); c(); A.toast('เปลี่ยน PIN แล้ว'); });
+    } }] });
+};
+
+var lastToast = { m: '', t: 0 };
+A.toast = function (msg, kind) {
+  if (lastToast.m === msg && Date.now() - lastToast.t < 1500) return; lastToast = { m: msg, t: Date.now() };
+  var t = document.createElement('div'); t.className = 'toast' + (kind === 'err' ? ' err' : ''); t.textContent = msg;
+  A.$('#toasts').appendChild(t); setTimeout(function () { t.remove(); }, kind === 'err' ? 6000 : 2800);
+};
+var savers = [];
+A.makeSaver = function (fn, delay) {
+  var buf = [], timer = null, running = false, o = {};
+  function sched() { clearTimeout(timer); timer = setTimeout(flush, delay || 600); }
+  function flush() {
+    clearTimeout(timer);
+    if (running || !buf.length) return Promise.resolve();
+    running = true; var items = buf; buf = []; A.busy(1);
+    return Promise.resolve(fn(items)).then(function () { A.busy(-1, true); running = false; if (buf.length) sched(); },
+      function () { buf = items.concat(buf); A.busy(-1, false); running = false; });
+  }
+  o.push = function (it) { buf.push(it); lastErr = false; A.setChip(); sched(); };
+  o.flush = flush; o.pending = function () { return buf.length + (running ? 1 : 0); };
+  savers.push(o); return o;
+};
+window.addEventListener('beforeunload', function (e) { if (savers.some(function (s) { return s.pending(); })) { e.preventDefault(); e.returnValue = ''; } });
+
+A.modal = function (o) {
+  var bk = document.createElement('div'); bk.className = 'mbk';
+  bk.innerHTML = '<div class="modal' + (o.wide ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.title) + '"><header>' + esc(o.title) + '</header><div class="bd">' + o.body + '</div><footer></footer></div>';
+  var foot = A.$('footer', bk);
+  function close() { bk.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  (o.actions || [{ label: 'ปิด', fn: function (c) { c(); } }]).forEach(function (a) {
+    var b = document.createElement('button'); b.className = 'btn ' + (a.cls || ''); b.textContent = a.label;
+    b.addEventListener('click', function () { a.fn(close, bk); }); foot.appendChild(b);
+  });
+  bk.addEventListener('mousedown', function (e) { if (e.target === bk && !o.sticky) close(); });
+  document.addEventListener('keydown', onKey);
+  A.$('#modalroot').appendChild(bk);
+  var first = A.$('input,select,textarea', bk); if (first && o.focus !== false) first.focus();
+  if (o.onOpen) o.onOpen(bk);
+  return { close: close, el: bk };
+};
+A.confirm = function (msg, okLabel, danger) {
+  return new Promise(function (res) {
+    A.modal({ title: 'ยืนยันการดำเนินการ', body: '<p style="margin:0">' + esc(msg) + '</p>', focus: false, actions: [
+      { label: 'ยกเลิก', fn: function (c) { c(); res(false); } },
+      { label: okLabel || 'ตกลง', cls: danger ? 'danger' : 'pri', fn: function (c) { c(); res(true); } }] });
+  });
+};
+A.loading = function (msg) { A.$('#main').innerHTML = '<div class="loading"><div class="spin"></div>' + esc(msg || 'กำลังโหลดข้อมูล…') + '</div>'; };
+A.print = function () { try { window.print(); } catch (e) { A.toast('เบราว์เซอร์นี้ไม่รองรับการพิมพ์จากหน้านี้ — ลองกด Ctrl+P', 'err'); } };
+
+/* ------------------------------------------------ shared UI fragments */
+A.scopeSeg = function (act, cur, withAll) {
+  var items = (withAll ? [['ALL', 'ทั้งหมด']] : []).concat(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }));
+  return '<div class="seg" role="group" aria-label="เลือกอาคาร">' + items.map(function (i) { return '<button data-act="' + act + '" data-v="' + i[0] + '" class="' + (i[0] === cur ? 'on' : '') + '">' + i[1] + '</button>'; }).join('') + '</div>';
+};
+A.formHead = function (o) {
+  var org = S.boot.config.orgName;
+  return '<div class="formhead"><div class="fn">' + esc(o.form || '') + '</div><h2>' + esc(o.title) + '</h2><div class="org">' + esc(o.sub || org) + '</div></div>';
+};
+A.sigBlock = function (list) {
+  return '<div class="sigs">' + list.map(function (s) {
+    return '<div><div class="ln">ลงชื่อ.....................................................</div><div>(' + esc(s.name || '..............................') + ')</div><div>' + esc(s.label || s.title || '') + '</div>' + (s.label && s.title ? '<div class="small muted">' + esc(s.title) + '</div>' : '') + (s.sub ? '<div>' + esc(s.sub) + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+};
+A.statusChip = function (st) { var d = A.VSTAT[st]; return d ? '<span class="chip ' + d[1] + '">' + d[0] + '</span>' : '<span class="chip n">ยังไม่มีบันทึก</span>'; };
+A.planOf = function (key) { return S.boot.plans.filter(function (p) { return p.planKey === key; })[0]; };
+A.plansOf = function (scope) { return S.boot.plans.filter(function (p) { return p.scope === scope; }).sort(function (a, b) { return a.startYM < b.startYM ? 1 : -1; }); };
+A.planForMonth = function (scope, ym) { return S.boot.plans.filter(function (p) { var d = A.ym.idx(ym) - A.ym.idx(p.startYM); return p.scope === scope && d >= 0 && d < 12; })[0] || null; };
+A.monthSel = function (id, months, cur) { return '<select id="' + id + '" data-chg="' + id + '" aria-label="เลือกเดือน">' + months.map(function (m) { return '<option value="' + m + '"' + (m === cur ? ' selected' : '') + '>' + A.ym.long(m) + '</option>'; }).join('') + '</select>'; };
+
+/* ------------------------------------------------ router */
+var NAV = [
+  ['#/', '0', 'ภาพรวมแผนและผล', 'dash'],
+  ['#/pest', '1', 'แผนควบคุมสัตว์พาหะ & ผลตรวจร่องรอย', 'pest'],
+  ['#/work', '2', 'งานป้องกันและกำจัดสัตว์พาหะ', 'work'],
+  ['#/green', '3', 'แผนทำความสะอาดพื้นที่สีเขียว', 'green'],
+  ['#/users', '👥', 'ผู้ใช้และสิทธิ์', 'users', 'admin'],
+  ['#/settings', '⚙', 'ตั้งค่าระบบ', 'settings', 'admin']
+];
+function routeName() { var h = (location.hash || '#/').replace(/^#\/?/, ''); return h.split(/[/?]/)[0] || 'dash'; }
+function buildNav(cur) {
+  var items = NAV.filter(function (n) { return !n[4] || A.isAdmin(); });
+  A.$('#nav').innerHTML = items.map(function (n, i) {
+    return (n[3] === 'users' ? '<div class="sep"></div><div class="navh">ผู้ดูแลระบบ</div>' : '') + '<a href="' + n[0] + '" class="' + (n[3] === cur ? 'on' : '') + '"><span class="n">' + n[1] + '</span><span>' + n[2] + '</span></a>';
+  }).join('');
+  A.$('#mnav').innerHTML = items.map(function (n) { return '<a href="' + n[0] + '" class="' + (n[3] === cur ? 'on' : '') + '">' + (/^[123]$/.test(n[1]) ? n[1] + '. ' : '') + n[2].replace(' & ผลตรวจร่องรอย', '') + '</a>'; }).join('') + '<a href="#" data-act="auth.logout" class="out">ออก (' + esc(S.boot.user.code) + ')</a>';
+}
+A.route = function () {
+  var name = routeName(); if (!A.pages[name]) name = 'dash';
+  if ((name === 'settings' || name === 'users') && !A.isAdmin()) { A.toast('หน้านี้สำหรับผู้ดูแลระบบ — เข้าสู่ระบบด้วยรหัสผู้ดูแลก่อน', 'err'); name = 'dash'; try { history.replaceState(null, '', '#/'); } catch (e) {} }
+  A.cur = name;
+  A.setAreas(S.boot.areas);
+  buildNav(name); window.scrollTo(0, 0);
+  A.loading();
+  Promise.resolve(A.pages[name].render()).catch(function (e) {
+    if (e && e.message) A.$('#main').innerHTML = '<div class="card pad"><h3>โหลดหน้านี้ไม่สำเร็จ</h3><p class="muted">' + esc(e.message) + '</p></div>';
+  });
+};
+A.setMain = function (title, html, extraTop) {
+  A.$('#main').innerHTML =
+    (window.GASMock ? '<div class="demo noprint">โหมดสาธิต: ระบบนี้รันในเบราว์เซอร์ของคุณเท่านั้น (ข้อมูลเก็บในเครื่องนี้) — เมื่อติดตั้งบน Google Apps Script ข้อมูลจะเก็บใน Google Sheets · <a data-act="demo.reset">ล้างข้อมูลสาธิตและเริ่มใหม่</a></div>' : '') +
+    '<div class="topbar"><h1>' + esc(title) + '</h1><span class="sp"></span>' + (extraTop || '') + (A.canEdit() ? '<span class="savechip" id="savechip">บันทึกอัตโนมัติแล้ว ✓</span>' : '') + userChip() + '</div>' + roBanner() + adminTodo() + html;
+  A.setChip();
+};
+function userChip() {
+  var u = S.boot && S.boot.user; if (!u) return '';
+  return '<button class="uchip r-' + u.role + '" data-act="user.menu" aria-haspopup="true" title="เมนูผู้ใช้"><span class="av">' + esc((u.name || '?').replace(/^(นาย|นางสาว|นาง|เจ้าหน้าที่)\s*/, '').charAt(0) || '?') + '</span><span class="nm"><b>' + esc(u.name) + '</b><small>' + A.ROLE_TH[u.role] + '</small></span><span aria-hidden="true">▾</span></button>';
+}
+function roBanner() {
+  var u = S.boot && S.boot.user; if (!u || A.canEdit() || A.cur === 'users' || A.cur === 'settings') return '';
+  return '<div class="robanner noprint"><b>👁 โหมดดูอย่างเดียว</b> คุณเข้าด้วยรหัส ' + esc(u.code) + ' (' + A.ROLE_TH[u.role] + ') · ถ้าต้องการบันทึกข้อมูล ให้ผู้ดูแลระบบเพิ่มรหัสนี้เป็น “ผู้บันทึกข้อมูล” พร้อมตั้ง PIN แล้ว <a data-act="auth.switch">เข้าสู่ระบบใหม่</a></div>';
+}
+function adminTodo() {
+  var t = S.boot && S.boot.adminTodo; if (!t || A.cur !== 'dash') return '';
+  var items = [
+    [!t.defaultAdmin || t.admins > 1, 'เพิ่มรหัสเจ้าหน้าที่จริงของผู้ดูแลระบบ', 'ใช้รหัส 7 หลักของคุณเอง แทนรหัสเริ่มต้น 9999999'],
+    [!t.defaultAdmin, 'ปิดใช้งานรหัสเริ่มต้น 9999999', 'หลังเพิ่มรหัสผู้ดูแลจริงแล้ว'],
+    [t.editors > 0, 'เพิ่มผู้บันทึกข้อมูล', 'กำหนดได้ว่าบันทึกระบบไหน (①②③) อาคารไหน พร้อมตั้ง PIN']
+  ];
+  if (items.every(function (x) { return x[0]; })) return '';
+  try { if (sessionStorage.getItem('todo_hide')) return ''; } catch (e) {}
+  return '<div class="todo noprint"><div class="row"><b>🛠 เริ่มต้นสำหรับผู้ดูแลระบบ</b><span class="grow"></span><a class="small" data-act="todo.hide">ซ่อน</a></div><ol>' + items.map(function (x) {
+    return '<li class="' + (x[0] ? 'ok' : '') + '"><span class="ck">' + (x[0] ? '✓' : '') + '</span><div><b>' + x[1] + '</b><small>' + x[2] + '</small></div></li>';
+  }).join('') + '</ol><a class="btn pri" href="#/users">👥 ไปที่ ผู้ใช้และสิทธิ์</a></div>';
+}
+A.acts['todo.hide'] = function () { try { sessionStorage.setItem('todo_hide', '1'); } catch (e) {} var el = A.$('.todo'); if (el) el.remove(); };
+A.acts['user.menu'] = function () {
+  var u = S.boot.user;
+  A.modal({ title: 'บัญชีผู้ใช้', body:
+    '<div class="umenu"><div class="uhead"><span class="av big">' + esc((u.name || '?').replace(/^(นาย|นางสาว|นาง|เจ้าหน้าที่)\s*/, '').charAt(0)) + '</span><div><b>' + esc(u.name) + '</b><div class="small muted">รหัส ' + esc(u.code) + ' · <span class="chip ' + (u.role === 'admin' ? 'r' : u.role === 'editor' ? 'b' : 'n') + '">' + A.ROLE_TH[u.role] + '</span></div><div class="small">' + esc(A.permText(u)) + '</div></div></div>' +
+    (u.role === 'admin' ? '<a class="mi" href="#/users" data-close>👥 ผู้ใช้และสิทธิ์ <small>เพิ่มผู้บันทึกข้อมูล ตั้ง PIN กำหนดระบบ/อาคาร</small></a><a class="mi" href="#/settings" data-close>⚙ ตั้งค่าระบบ <small>หน่วยงาน ผู้ลงนาม ปีแผน กิจกรรม พื้นที่ ประวัติ</small></a>' : '') +
+    (u.hasPin ? '<a class="mi" data-act="auth.pin" data-close>🔑 เปลี่ยน PIN ของฉัน</a>' : '') +
+    '<a class="mi" data-act="auth.switch" data-close>🔁 เข้าสู่ระบบด้วยรหัสอื่น <small>' + (u.role === 'admin' ? '' : 'เช่น ผู้ดูแลระบบ / ผู้บันทึกข้อมูล') + '</small></a>' +
+    '<a class="mi danger" data-act="auth.logout" data-close>⎋ ออกจากระบบ</a></div>',
+    actions: [{ label: 'ปิด', fn: function (c) { c(); } }],
+    onOpen: function (bk) { A.$$('[data-close]', bk).forEach(function (a) { a.addEventListener('click', function () { setTimeout(function () { var m = A.$('.mbk'); if (m && m.contains(a)) m.remove(); }, 0); }); }); } });
+};
+A.acts['auth.switch'] = function () { try { history.replaceState(null, '', '#/'); } catch (e) {} A.logout('เข้าสู่ระบบด้วยรหัสที่ต้องการ'); };
+A.acts['demo.reset'] = function () {
+  A.confirm('ล้างข้อมูลสาธิตทั้งหมดและโหลดข้อมูลตั้งต้นจากแบบฟอร์มใหม่?', 'ล้างและเริ่มใหม่', true).then(function (ok) {
+    if (!ok) return; try { localStorage.removeItem(window.GASMock.persistKey); } catch (e) {} location.reload();
+  });
+};
+
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]'); if (!el) return;
+  var fn = A.acts[el.getAttribute('data-act')]; if (fn) { e.preventDefault(); fn(el, e); }
+});
+document.addEventListener('change', function (e) {
+  var el = e.target.closest('[data-chg]'); if (!el) return;
+  var fn = A.chg[el.getAttribute('data-chg')]; if (fn) fn(el, e);
+});
+window.addEventListener('hashchange', function () { if (S.boot) A.route(); });
+
+A.start = function () {
+  if (!A.token) { A.showLogin(''); return; }
+  A.loading('กำลังโหลดระบบ…');
+  A.api('bootstrap').then(function (b) {
+    S.boot = b; var u = b.user;
+    A.$('#who').innerHTML = 'ผู้ใช้งาน<b>' + esc(u.name) + '</b>รหัส ' + esc(u.code) + '<br>สิทธิ์: ' + ({ admin: 'ผู้ดูแลระบบ', editor: 'ผู้บันทึกข้อมูล', viewer: 'ผู้ชมอย่างเดียว' })[u.role] +
+      '<div class="who-act">' + (u.hasPin ? '<button class="btn sm ghost" data-act="auth.pin">เปลี่ยน PIN</button>' : '') + '<button class="btn sm ghost" data-act="auth.logout">ออกจากระบบ</button></div>';
+    A.route();
+  }, function (e) {
+    if (e && e.auth) return;
+    A.$('#main').innerHTML = '<div class="card pad"><h3>เริ่มระบบไม่สำเร็จ</h3><p class="muted">' + esc((e && e.message) || e) + '</p><p>หากเพิ่งติดตั้ง ให้เปิดตัวแก้ไข Apps Script แล้วรัน <b>setup()</b> หนึ่งครั้ง</p></div>';
+  });
+};
+})();
+</script>

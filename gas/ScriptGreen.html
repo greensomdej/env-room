@@ -1,0 +1,177 @@
+<script>
+(function () {
+'use strict';
+var A = window.A, S = A.S, esc = A.esc;
+var G = S.green = { ym: '', area: '', group: 'sweep', brush: 'd', d: null };
+/* ใบ 5.4.1 แยกตามหน่วยงาน: '' = โรงพยาบาล */
+function formEd() { return G.area ? A.canEdit('green', G.area) : A.canEdit('green', 'GEN') || A.canEdit('green', 'B150'); }
+function staffList() { var own = G.area && A.AREA[G.area] && A.AREA[G.area].staff; return own && own.length ? own : S.boot.config.staff; }
+function formOrg() { var o = S.boot.config.orgName; return G.area ? [o, A.SCOPE[G.area], A.division(G.area)].filter(Boolean).join(' · ') : o; }
+function formBar() {
+  var ids = Object.keys(A.AREA || {}); if (!ids.length) return '';
+  return '<div class="row noprint" style="margin-bottom:12px"><div class="seg" role="group" aria-label="เลือกใบของหน่วยงาน">' + [['', 'โรงพยาบาล']].concat(ids.map(function (k) { return [k, A.SCOPE_S[k]]; })).map(function (i) { return '<button data-act="green.area" data-v="' + i[0] + '" class="' + (i[0] === G.area ? 'on' : '') + '">' + esc(i[1]) + '</button>'; }).join('') + '</div></div>';
+}
+var SYM = { d: '✓', p: '○', x: '✕', '.': '' };
+var GLABEL = { sweep: ['กวาดใบไม้/ขยะพื้นที่ส่วนกลาง', 'รายวัน'], water: ['รดน้ำ', 'ทุกวัน'], weekly: ['ตัดแต่งสวนหย่อม / ตัดแต่งรั้ว กำจัดวัชพืช', 'รายสัปดาห์'], monthly: ['ตัดแต่งสวนหย่อม / ตัดแต่งรั้ว กำจัดวัชพืช', 'รายเดือน'] };
+var TABS = [['sweep', 'กวาดใบไม้/ขยะ (รายวัน)'], ['water', 'รดน้ำ (ทุกวัน)'], ['weekly', 'รายสัปดาห์'], ['monthly', 'รายเดือน'], ['notes', 'บันทึกหมายเหตุ'], ['summary', 'สรุปเดือน']];
+
+function elapsedDays() { var t = S.boot.today; return G.ym < t.ym ? G.d.nd : (G.ym === t.ym ? t.day : 0); }
+function daily(g) { return g === 'sweep' || g === 'water'; }
+function actsOf(g) { return G.d.activities.filter(function (a) { return a.group === g; }); }
+
+A.pages.green = { render: function () {
+  var first = !G.ym; if (first) G.ym = S.boot.latestYM || S.boot.today.ym;
+  function load(tries) { return A.api('getGreen', G.ym, G.area).then(function (d) {
+    if (first && tries < 8 && G.ym !== S.boot.today.ym && !Object.keys(d.grid).some(function (k) { return /[dx]/.test(d.grid[k]); })) { G.ym = A.ym.add(G.ym, -1); return load(tries + 1); }
+    G.d = d; draw(); }); }
+  return load(0);
+} };
+
+function monthNav() {
+  var o = A.ym.parse(G.ym), ys = []; for (var y = o.y - 2; y <= o.y + 1; y++) ys.push(y);
+  return '<div class="row noprint" style="margin-bottom:12px"><button class="btn" data-act="green.prev" aria-label="เดือนก่อนหน้า">◀</button><select data-chg="green.m" aria-label="เดือน">' + A.opts(A.TH_M.map(function (m, i) { return [i + 1, m]; }), o.m) + '</select><select data-chg="green.y" aria-label="ปี พ.ศ.">' + A.opts(ys, o.y) + '</select><button class="btn" data-act="green.next" aria-label="เดือนถัดไป">▶</button><button class="btn" data-act="green.today">เดือนนี้</button></div>';
+}
+function tabsHtml() { return '<div class="tabs noprint" role="tablist">' + TABS.map(function (t) { return '<button role="tab" data-act="green.tab" data-v="' + t[0] + '" class="' + (G.group === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>'; }
+function draw() {
+  var body = G.group === 'notes' ? notesHtml() : G.group === 'summary' ? summaryHtml() : gridHtml(G.group);
+  A.setMain('③ แผนทำความสะอาดพื้นที่สีเขียว', formBar() + monthNav() + tabsHtml() + body);
+}
+
+/* ---------- grid ---------- */
+function rowSum(a) {
+  var s = G.d.grid[a.id] || '', d = 0, p = 0, x = 0; for (var i = 0; i < s.length; i++) { var c = s.charAt(i); if (c === 'd') d++; else if (c === 'p') p++; else if (c === 'x') x++; }
+  var el = elapsedDays(), exp = daily(a.group) ? (el || G.d.nd) : (d + p + x);
+  return { d: d, p: p, x: x, exp: exp };
+}
+function sumHtml(a) { var r = rowSum(a); return r.exp ? r.d + '/' + r.exp : '–'; }
+function gridHtml(g) {
+  var d = G.d, nd = d.nd, acts = actsOf(g), t = S.boot.today, ed = formEd(), ro = ed ? '' : ' ro';
+  var heads = ''; for (var i = 1; i <= nd; i++) { var w = A.ym.dow(G.ym, i); heads += '<th class="dh' + (w === 0 || w === 6 ? ' we' : '') + (G.ym === t.ym && i === t.day ? ' today' : '') + '" data-act="green.col" data-day="' + i + '" title="คลิกเพื่อลงผลทั้งวัน">' + i + '<br><span class="tiny">' + A.TH_D[w] + '</span></th>'; }
+  var rows = acts.map(function (a, k) {
+    var s = d.grid[a.id] || new Array(nd + 1).join('.'), cells = '';
+    var aro = A.canEdit('green', a.scope || 'GEN') ? '' : ' ro';
+    for (var i = 1; i <= nd; i++) { var c = s.charAt(i - 1), w = A.ym.dow(G.ym, i); cells += '<td class="cell ' + (c === '.' ? '' : c) + (w === 0 || w === 6 ? ' we' : '') + aro + '" data-a="' + a.id + '" data-d="' + i + '">' + SYM[c] + '</td>'; }
+    return '<tr data-row="' + a.id + '"><td class="lbl' + (ed ? ' clickable' : '') + '" data-act="green.row" data-a="' + a.id + '">' + (k + 1) + '. ' + esc(a.name) + (G.area ? '' : A.areaChip(a.scope)) + '</td>' + cells + '<td class="sum" data-sum="' + a.id + '">' + sumHtml(a) + '</td></tr>';
+  }).join('');
+  var m = d.month, staff = staffList();
+  var sub = '';
+  if (g === 'sweep') {
+    sub += '<tr class="sub"><td class="lbl">จำนวนคนสวน (คน)</td>'; for (var i = 1; i <= nd; i++) sub += '<td><input class="hc" type="number" min="0" max="99" data-chg="green.hc" data-day="' + i + '" value="' + (m.headcount[i - 1] === '' ? '' : esc(m.headcount[i - 1])) + '"' + (ed ? '' : ' disabled') + ' aria-label="คนสวนวันที่ ' + i + '"></td>'; sub += '<td class="sum"></td></tr>';
+  }
+  sub += '<tr class="sub"><td class="lbl">ผู้ตรวจสอบ <button class="btn sm noprint" data-act="green.inspall">ลงชื่อทั้งเดือน</button></td>';
+  for (var i = 1; i <= nd; i++) { var nm = m.insp[g][i - 1] || ''; sub += '<td><select class="insp" data-chg="green.insp" data-day="' + i + '" title="' + esc(nm) + '"' + (ed ? '' : ' disabled') + ' aria-label="ผู้ตรวจสอบวันที่ ' + i + '"><option value=""></option>' + A.opts(staff.concat(nm && staff.indexOf(nm) < 0 ? [nm] : []), nm) + '</select></td>'; }
+  sub += '<td class="sum"></td></tr>';
+  var brush = [['d', 'ทำแล้ว', 'd', '✓'], ['p', 'แผน', 'p', '○'], ['x', 'ไม่ได้ทำ', 'x', '✕'], ['clear', 'ล้าง', 'c', '⌫']];
+  var bar = ed ? '<div class="brushbar noprint"><b class="small">เครื่องมือลงผล:</b>' + brush.map(function (b) { return '<button class="bb ' + (G.brush === b[0] ? 'on' : '') + '" data-act="green.brush" data-v="' + b[0] + '"><i class="i-' + b[2] + '">' + b[3] + '</i>' + b[1] + '</button>'; }).join('') + '<span class="grow"></span><button class="btn" data-act="green.gen">✨ สร้างแผนเดือนนี้ตามกฎของกิจกรรม</button><button class="btn" data-act="green.print">🖨 พิมพ์แบบฟอร์ม</button></div>' : '<div class="row noprint"><span class="muted small">โหมดดูอย่างเดียว</span><span class="grow"></span><button class="btn" data-act="green.print">🖨 พิมพ์แบบฟอร์ม</button></div>';
+  var legend = '<div class="legend"><span><i class="i-d" style="font-style:normal;padding:0 6px;border-radius:4px;font-weight:700">✓</i> ปฏิบัติแล้ว (ต้นฉบับ “/” หรือ “X”)</span><span><i class="i-p" style="font-style:normal;padding:0 6px;border-radius:4px;font-weight:700">○</i> วางแผนไว้ ยังไม่ปฏิบัติ</span><span><i class="i-x" style="font-style:normal;padding:0 6px;border-radius:4px;font-weight:700">✕</i> ไม่ได้ปฏิบัติ (เช่น ฝนตกหนัก)</span><span class="muted noprint">ลากเมาส์เพื่อลงผลหลายช่อง · คลิกชื่อกิจกรรม = ทั้งเดือน · คลิกวันที่ = ทั้งวัน</span></div>';
+  var sg = (S.boot.config.signers[G.area ? 'green_' + G.area : 'green'] || [{}])[0] || {};
+  var ver = '<div class="row mt noprint"><label class="small">ผู้ทวนสอบ <input type="text" data-chg="green.verifier" value="' + esc(m.verifier || '') + '" ' + (ed ? '' : 'disabled') + '></label><label class="small">วันที่ทวนสอบ <input type="date" data-chg="green.vdate" value="' + esc(m.verifyDate || '') + '" ' + (ed ? '' : 'disabled') + '></label>' + (ed ? '<button class="btn ' + (m.status === 'verified' ? '' : 'pri') + '" data-act="green.verify">' + (m.status === 'verified' ? '✓ ทวนสอบแล้ว (คลิกเพื่อยกเลิก)' : 'ยืนยันการทวนสอบเดือนนี้') + '</button>' : (m.status === 'verified' ? '<span class="chip g">ทวนสอบแล้ว</span>' : '')) + '</div>';
+  return '<div class="card pad">' + A.formHead({ form: 'แบบฟอร์ม 5.4.1', title: 'แผนและผลการปฏิบัติงานพื้นที่สีเขียว', sub: formOrg() }) +
+    '<div class="small" style="margin-bottom:8px"><b>เดือน</b> ' + A.ym.long(G.ym) + ' &nbsp; <b>กิจกรรม</b> ' + esc(GLABEL[g][0]) + ' &nbsp; <b>ความถี่</b> ' + GLABEL[g][1] + '</div>' + bar + legend +
+    (acts.length ? '<div class="gridwrap"><table class="g" id="ggrid"><thead><tr><th class="lbl">ลำดับ / การปฏิบัติงาน</th>' + heads + '<th class="sum">ผล</th></tr></thead><tbody>' + rows + sub + '</tbody></table></div>' : '<div class="empty">ยังไม่มีกิจกรรมในกลุ่มนี้ — เพิ่มได้ที่เมนูตั้งค่า</div>') +
+    ver + '<div class="sigs" style="grid-template-columns:1fr"><div><div class="ln">ลงชื่อ.....................................................</div><div>(' + esc(m.verifier || sg.name || '...........................') + ')</div><div>ผู้ทวนสอบ' + (m.verifyDate ? ' · ' + A.fmtDate(m.verifyDate) : '') + '</div></div></div></div>';
+}
+
+var cellSaver = A.makeSaver(function (items) {
+  var by = {}; items.forEach(function (it) { (by[it.ym] = by[it.ym] || {})[it.actId + '|' + it.day] = it; });
+  return Promise.all(Object.keys(by).map(function (ym) { return A.api('saveGreenCells', ym, Object.keys(by[ym]).map(function (k) { return { actId: by[ym][k].actId, day: by[ym][k].day, v: by[ym][k].v }; })); }));
+}, 600);
+var monthSaver = A.makeSaver(function (items) {
+  var by = {};
+  items.forEach(function (it) { var key = it.ym + '|' + it.area, p = by[key] = by[key] || { headcount: [], insp: [] };if (it.kind === 'hc') p.headcount.push([it.day, it.v]); else if (it.kind === 'insp') p.insp.push([it.g, it.day, it.v]); else p[it.kind] = it.v; });
+  return Promise.all(Object.keys(by).map(function (key) { var k = key.split('|'); return A.api('saveGreenMonth', k[0], by[key], k[1]); }));
+}, 600);
+function pushMonth(it) { it.ym = G.ym; it.area = G.area; monthSaver.push(it); }
+
+function canMark(day, v) { // ห้ามลง "ทำแล้ว/ไม่ได้ทำ" ล่วงหน้า
+  if (v !== 'd' && v !== 'x') return true;
+  var t = S.boot.today; if (G.ym < t.ym) return true; if (G.ym > t.ym) return false; return day <= t.day;
+}
+function setCell(aid, day, v, quiet) {
+  if (!canMark(day, v)) { if (!quiet) A.toast('ยังไม่ถึงวันที่ ' + day + ' — ลงผลล่วงหน้าไม่ได้ (ใช้ “แผน” ○ ได้)', 'err'); return false; }
+  var nd = G.d.nd, s = (G.d.grid[aid] || new Array(nd + 1).join('.')).split(''); if (s[day - 1] === v) return false;
+  s[day - 1] = v; G.d.grid[aid] = s.join('');
+  var el = A.$('td.cell[data-a="' + aid + '"][data-d="' + day + '"]');
+  if (el) { el.className = el.className.replace(/\b(d|p|x)\b/g, '').replace(/\s+/g, ' ') + (v === '.' ? '' : ' ' + v); el.textContent = SYM[v]; }
+  var sm = A.$('[data-sum="' + aid + '"]'); if (sm) sm.textContent = sumHtml(G.d.activities.filter(function (a) { return a.id === aid; })[0]);
+  cellSaver.push({ ym: G.ym, actId: aid, day: day, v: v }); return true;
+}
+function brushVal(cur) { if (G.brush === 'clear') return '.'; return cur === G.brush ? '.' : G.brush; }
+A.paintReg('td.cell[data-a]', function (el) { var aid = el.getAttribute('data-a'), day = +el.getAttribute('data-d'); return brushVal((G.d.grid[aid] || '').charAt(day - 1) || '.'); }, function (el, v) { setCell(el.getAttribute('data-a'), +el.getAttribute('data-d'), v); });
+A.acts['green.brush'] = function (el) { G.brush = el.getAttribute('data-v'); A.$$('.brushbar .bb').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === G.brush); }); };
+A.acts['green.col'] = function (el) {
+  if (!A.canEdit('green')) return; var day = +el.getAttribute('data-day'), v = G.brush === 'clear' ? '.' : G.brush, n = 0;
+  actsOf(G.group).forEach(function (a) { if (A.canEdit('green', a.scope || 'GEN') && setCell(a.id, day, v, true)) n++; });
+  if (!n && (v === 'd' || v === 'x') && !canMark(day, v)) A.toast('ยังไม่ถึงวันที่ ' + day, 'err');
+};
+A.acts['green.row'] = function (el) {
+  var a = el.getAttribute('data-a'), v = G.brush === 'clear' ? '.' : G.brush, act = G.d.activities.filter(function (x) { return x.id === a; })[0];
+  if (!act || !A.canEdit('green', act.scope || 'GEN')) return;
+  A.confirm('ลงผล "' + ({ d: 'ทำแล้ว', p: 'แผน', x: 'ไม่ได้ทำ', '.': 'ล้าง' })[v] + '" ให้กิจกรรมนี้ทั้งเดือน' + (v === 'd' || v === 'x' ? ' (เฉพาะวันที่ถึงแล้ว)' : '') + '?', 'ลงผล').then(function (ok) { if (ok) for (var d = 1; d <= G.d.nd; d++) setCell(a, d, v, true); });
+};
+A.chg['green.hc'] = function (el) { var day = +el.getAttribute('data-day'), v = el.value === '' ? '' : Number(el.value); G.d.month.headcount[day - 1] = v; pushMonth({ kind: 'hc', day: day, v: v }); };
+A.chg['green.insp'] = function (el) { var day = +el.getAttribute('data-day'); G.d.month.insp[G.group][day - 1] = el.value; el.title = el.value; pushMonth({ kind: 'insp', g: G.group, day: day, v: el.value }); };
+A.chg['green.verifier'] = function (el) { G.d.month.verifier = el.value; pushMonth({ kind: 'verifier', v: el.value }); };
+A.chg['green.vdate'] = function (el) { G.d.month.verifyDate = el.value; pushMonth({ kind: 'verifyDate', v: el.value }); };
+A.acts['green.verify'] = function () {
+  var m = G.d.month, ns = m.status === 'verified' ? 'draft' : 'verified'; m.status = ns;
+  if (ns === 'verified' && !m.verifyDate) { m.verifyDate = S.boot.today.iso; pushMonth({ kind: 'verifyDate', v: m.verifyDate }); }
+  pushMonth({ kind: 'status', v: ns }); monthSaver.flush().then(draw);
+};
+A.acts['green.inspall'] = function () {
+  var staff = staffList();
+  A.modal({ title: 'ลงชื่อผู้ตรวจสอบ', body: '<label class="f">ชื่อผู้ตรวจสอบ</label><select id="ia">' + A.opts(staff, staff[0]) + '</select><p class="small muted">จะลงชื่อในช่องผู้ตรวจสอบของกลุ่มงานนี้ เฉพาะวันที่ถึงแล้วและยังไม่มีชื่อ</p>', actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'ลงชื่อ', cls: 'pri', fn: function (c, bk) {
+      var nm = A.$('#ia', bk).value, el = elapsedDays() || 0;
+      for (var d = 1; d <= (G.ym < S.boot.today.ym ? G.d.nd : el); d++) if (!G.d.month.insp[G.group][d - 1]) { G.d.month.insp[G.group][d - 1] = nm; pushMonth({ kind: 'insp', g: G.group, day: d, v: nm }); }
+      c(); monthSaver.flush().then(draw);
+    } }] });
+};
+A.acts['green.gen'] = function () {
+  A.confirm('สร้างแผน (○) ของเดือน ' + A.ym.long(G.ym) + ' ตามกฎที่ตั้งไว้ในแต่ละกิจกรรม (รายวัน/วันในสัปดาห์/วันที่ประจำเดือน)? ช่องที่มีผลอยู่แล้วจะไม่ถูกแก้ไข', 'สร้างแผน').then(function (ok) {
+    if (!ok) return; cellSaver.flush().then(function () { return A.api('generateGreenPlan', G.ym, null, G.area); }).then(function (r) { A.toast('เพิ่มแผน ' + r.added + ' ช่อง'); A.route(); });
+  });
+};
+A.acts['green.print'] = function () { cellSaver.flush(); monthSaver.flush().then(function () { A.print(); }); };
+
+/* ---------- notes ---------- */
+var NK = { work: ['งานที่ทำ', 'b'], rain: ['ฝนตก/งดงาน', 'a'], incident: ['เหตุผิดปกติ', 'r'] };
+function notesHtml() {
+  var ed = formEd(), nd = G.d.nd, notes = G.d.notes.slice().sort(function (a, b) { return a.day - b.day; });
+  var rows = notes.map(function (n) {
+    return '<tr><td class="c">' + (n.day ? n.day : 'ทั้งเดือน') + '</td><td><span class="chip ' + NK[n.kind || 'work'][1] + '">' + NK[n.kind || 'work'][0] + '</span></td><td>' + esc(A.GROUPS[n.group] || '') + '</td><td>' + esc(n.text) + '</td><td class="noprint">' + (ed ? '<button class="btn sm danger" data-act="green.ndel" data-id="' + n.id + '">ลบ</button>' : '') + '</td></tr>';
+  }).join('');
+  var form = ed ? '<div class="card pad mt noprint"><h3>เพิ่มหมายเหตุ</h3><div class="fg mt"><div><label class="f">วันที่</label><select id="nd">' + A.opts([[0, 'ทั้งเดือน / ไม่ระบุ']].concat(Array.apply(null, Array(nd)).map(function (_, i) { return [i + 1, 'วันที่ ' + (i + 1)]; })), 0) + '</select></div><div><label class="f">ประเภท</label><select id="nk">' + A.opts(Object.keys(NK).map(function (k) { return [k, NK[k][0]]; }), 'work') + '</select></div><div><label class="f">กลุ่มงาน</label><select id="ng">' + A.opts(Object.keys(A.GROUPS).map(function (k) { return [k, A.GROUPS[k]]; }), 'weekly') + '</select></div><div class="full"><label class="f">รายละเอียด</label><input type="text" id="nt" placeholder="เช่น ฝนตกหนักช่วงเช้าไม่ได้รดน้ำ / ตัดแต่งต้นไม้บริเวณลานพระรูป"></div></div><div class="mt"><button class="btn pri" data-act="green.nadd">เพิ่มหมายเหตุ</button></div></div>' : '';
+  return '<div class="card pad"><h3>หมายเหตุและบันทึกงานประจำเดือน ' + A.ym.long(G.ym) + '</h3><div class="tblwrap mt"><table class="t"><thead><tr><th class="c" style="width:80px">วันที่</th><th>ประเภท</th><th>กลุ่มงาน</th><th>รายละเอียด</th><th class="noprint"></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="empty">ยังไม่มีหมายเหตุ</td></tr>') + '</tbody></table></div></div>' + form;
+}
+A.acts['green.nadd'] = function () {
+  var t = A.$('#nt').value.trim(); if (!t) return A.toast('กรุณาพิมพ์รายละเอียด', 'err');
+  A.api('saveGreenNote', { ym: G.ym, area: G.area,day: A.$('#nd').value, kind: A.$('#nk').value, group: A.$('#ng').value, text: t }).then(function (l) { G.d.notes = l; draw(); A.toast('เพิ่มแล้ว'); });
+};
+A.acts['green.ndel'] = function (el) { A.confirm('ลบหมายเหตุนี้?', 'ลบ', true).then(function (ok) { if (ok) A.api('deleteGreenNote', el.getAttribute('data-id')).then(function (l) { G.d.notes = l; draw(); }); }); };
+
+/* ---------- summary ---------- */
+function summaryHtml() {
+  var el = elapsedDays(), rows = '';
+  ['sweep', 'water', 'weekly', 'monthly'].forEach(function (g) {
+    var d = 0, p = 0, x = 0, exp = 0, past = 0;
+    actsOf(g).forEach(function (a) { if (!G.d.grid[a.id]) return; var r = rowSum(a); d += r.d; p += r.p; x += r.x; exp += daily(g) ? (el || G.d.nd) : r.d + r.p + r.x; });
+    rows += '<tr><td class="b">' + A.GROUPS[g] + '</td><td class="num">' + actsOf(g).filter(function (a) { return G.d.grid[a.id]; }).length + '</td><td class="num">' + exp + '</td><td class="num"><b style="color:var(--green)">' + d + '</b></td><td class="num" style="color:var(--blue)">' + p + '</td><td class="num" style="color:var(--red)">' + x + '</td><td>' + A.pctHtml(Math.min(d, exp), exp) + '</td></tr>';
+  });
+  var hc = G.d.month.headcount.filter(function (n) { return n !== '' && n !== null; }).map(Number), avg = hc.length ? (hc.reduce(function (a, b) { return a + b; }, 0) / hc.length).toFixed(1) : '–';
+  var rain = G.d.notes.filter(function (n) { return n.kind === 'rain'; }).length;
+  return '<div class="card pad">' + A.formHead({ form: 'สรุปผลรายเดือน', title: 'สรุปผลงานพื้นที่สีเขียว ' + A.ym.long(G.ym), sub: formOrg() }) + '<div class="tblwrap"><table class="t"><thead><tr><th>กลุ่มงาน</th><th class="num">กิจกรรม</th><th class="num">เป้าหมาย (ครั้ง)</th><th class="num">ทำแล้ว</th><th class="num">ยังเป็นแผน</th><th class="num">ไม่ได้ทำ</th><th>ผลปฏิบัติ</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="stats"><div class="stat"><b>' + avg + '</b>คนสวนเฉลี่ย/วัน</div><div class="stat"><b>' + rain + '</b>หมายเหตุฝน/งดงาน</div><div class="stat">สถานะ: ' + (G.d.month.status === 'verified' ? '<span class="chip g">ทวนสอบแล้ว</span>' : '<span class="chip a">ร่าง</span>') + '</div></div><p class="tiny muted">เป้าหมายของงานรายวัน = จำนวนกิจกรรม × จำนวนวันที่ผ่านมาในเดือน, ของงานรายสัปดาห์/รายเดือน = จำนวนช่องที่วางแผน/ลงผลไว้ · พื้นที่ที่ไม่มีแถวในเดือนนั้นไม่ถูกนับ</p><div class="row noprint"><button class="btn" data-act="green.print">🖨 พิมพ์</button></div></div>';
+}
+
+/* ---------- nav ---------- */
+A.acts['green.tab'] = function (el) { G.group = el.getAttribute('data-v'); draw(); };
+function go(ym) { Promise.all([cellSaver.flush(), monthSaver.flush()]).then(function () { G.ym = ym; A.route(); }); }
+A.acts['green.area'] = function (el) { var v = el.getAttribute('data-v'); Promise.all([cellSaver.flush(), monthSaver.flush()]).then(function () { G.area = v; A.route(); }); };
+A.acts['green.prev'] =function () { go(A.ym.add(G.ym, -1)); };
+A.acts['green.next'] = function () { go(A.ym.add(G.ym, 1)); };
+A.acts['green.today'] = function () { go(S.boot.today.ym); };
+A.chg['green.m'] = function (el) { go(A.ym.parse(G.ym).y + '-' + A.pad(+el.value)); };
+A.chg['green.y'] = function (el) { go(el.value + '-' + A.pad(A.ym.parse(G.ym).m)); };
+})();
+</script>

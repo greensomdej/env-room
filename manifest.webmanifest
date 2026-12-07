@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "ระบบบริหารจัดการสิ่งแวดล้อม · Green Somdej",
+  "short_name": "สิ่งแวดล้อม รพ.",
+  "description": "แผนควบคุมสัตว์พาหะ ผลตรวจร่องรอย งานกำจัดสัตว์พาหะ และแผนพื้นที่สีเขียว รพ.สมเด็จพระบรมราชเทวี ณ ศรีราชา (แบบฟอร์มสำนักงานสีเขียว)",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./?app=1&source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#051634",
+  "theme_color": "#051634",
+  "categories": ["productivity", "medical", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "ภาพรวมแผนและผล", "short_name": "ภาพรวม", "url": "./?app=1&view=dash", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "① แผนควบคุมสัตว์พาหะ & ผลตรวจร่องรอย", "short_name": "ตรวจร่องรอย", "url": "./?app=1&view=pest", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "② งานป้องกันและกำจัดสัตว์พาหะ", "short_name": "งานกำจัด", "url": "./?app=1&view=work", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "③ แผนทำความสะอาดพื้นที่สีเขียว", "short_name": "พื้นที่สีเขียว", "url": "./?app=1&view=green", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,199 @@
+<script>
+(function () {
+'use strict';
+var A = window.A, S = A.S, esc = A.esc;
+var T = S.settings = { tab: 'org', st: null, audit: null, acts: null, units: null, uscope: 'B150' };
+var TABS = [['org', 'ข้อมูลหน่วยงาน'], ['users', 'ผู้ใช้และสิทธิ์'], ['areas', 'อาคาร/หน่วยงาน'], ['plans', 'ปีแผนงาน'], ['green', 'กิจกรรมพื้นที่สีเขียว'], ['units', 'พื้นที่ตรวจ (ห้อง/จุด)'], ['access', 'ประวัติการเข้าใช้'], ['audit', 'ประวัติการแก้ไข']];
+function sigKeys() {
+  var o = {};
+  Object.keys(A.SCOPE_S).forEach(function (k) { o[k === 'GEN' ? 'pestGEN' : k === 'B150' ? 'pest150' : 'pest_' + k] = 'ผู้ลงนาม 5.4(2)-(3) ' + A.SCOPE_S[k]; });
+  o.green = 'ผู้ลงนาม 5.4.1 พื้นที่สีเขียว (โรงพยาบาล)';
+  Object.keys(A.AREA || {}).forEach(function (k) { o['green_' + k] = 'ผู้ลงนาม 5.4.1 ' + A.SCOPE_S[k]; });
+  return o;
+}
+var RULE = { daily: 'ทุกวัน', weekly: 'ตามวันในสัปดาห์', monthly: 'ตามวันที่ประจำเดือน', manual: 'ลงเอง (ไม่สร้างอัตโนมัติ)' };
+
+A.pages.users = { render: function () { T.tab = 'users'; T.only = true; return A.pages.settings.render(true); } };
+A.pages.settings = { render: function (keep) {
+  if (!keep) T.only = false;
+  if (!A.isAdmin()) { A.setMain('ตั้งค่าระบบ', '<div class="card pad empty">เฉพาะผู้ดูแลระบบ (admin) เท่านั้น</div>'); return; }
+  return Promise.all([A.api('getSettings'), A.api('getGreenActivities'), A.api('getUnits', null)]).then(function (r) { T.st = r[0]; T.acts = r[1]; T.units = r[2]; T.audit = null; if (T.tab === 'audit') return loadAudit(); if (T.tab === 'access') return A.api('getAccessLog', 200).then(function (l) { T.access = l; draw(); }); draw(); });
+} };
+function loadAudit() { return A.api('getAudit', 150).then(function (l) { T.audit = l; draw(); }); }
+function draw() {
+  if (T.only && T.tab !== 'users' && T.tab !== 'access') T.only = false;
+  var tabs = T.only ? TABS.filter(function (t) { return t[0] === 'users' || t[0] === 'access'; }) : TABS;
+  var h = '<div class="tabs noprint" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="set.tab" data-v="' + t[0] + '" class="' + (T.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  h += ({ org: orgH, areas: areasH, users: usersH,plans: plansH, green: greenH, units: unitsH, access: accessH, audit: auditH })[T.tab]();
+  A.setMain(T.only ? 'ผู้ใช้และสิทธิ์' : 'ตั้งค่าระบบ', h);
+}
+A.acts['set.tab'] = function (el) { T.tab = el.getAttribute('data-v'); if (T.tab === 'audit') loadAudit(); else if (T.tab === 'access') A.api('getAccessLog', 200).then(function (l) { T.access = l; draw(); }); else draw(); };
+
+/* ---- org ---- */
+function sigText(k) { return ((T.st.config.signers[k]) || []).map(function (s) { return [s.name || '', s.label || '', s.title || ''].join(' | '); }).join('\n'); }
+function orgH() {
+  var c = T.st.config;
+  return '<div class="card pad"><h3>ข้อมูลหน่วยงานและผู้ลงนามในแบบฟอร์ม</h3><div class="fg mt">' +
+    '<div class="full"><label class="f">ชื่อหน่วยงาน</label><input id="o_org" value="' + esc(c.orgName) + '"></div>' +
+    '<div><label class="f">ฝ่าย/หน่วยงาน — อาคารทั่วไป</label><input id="o_dg" value="' + esc(c.divisionGEN) + '"></div>' +
+    '<div><label class="f">ฝ่าย/หน่วยงาน — อาคาร 150 ปี</label><input id="o_db" value="' + esc(c.divisionB150) + '"></div>' +
+    '<div><label class="f">รายชื่อเจ้าหน้าที่ (คั่นด้วย ,)</label><input id="o_staff" value="' + esc(c.staff.join(', ')) + '"></div>' +
+    '<div><label class="f">วิธีกำจัด/ควบคุม (คั่นด้วย ,)</label><input id="o_meth" value="' + esc(c.methods.join(', ')) + '"></div>' +
+    '<div><label class="f">ผู้ทวนสอบพื้นที่สีเขียว (ค่าเริ่มต้น)</label><input id="o_gv" value="' + esc(c.greenVerifier) + '"></div>' +
+    '<div><label class="f">รหัสที่ไม่ได้ลงทะเบียน</label><select id="o_ov">' + A.opts([['1', 'เข้าดูได้ (ทุกรหัส 7 หลัก — เหมือน green-re)'], ['0', 'ไม่อนุญาต (เฉพาะรหัสที่ลงทะเบียน)']], c.openView ? '1' : '0') + '</select></div>' +
+    '<div><label class="f">จำการเข้าสู่ระบบ (ชั่วโมง)</label><input type="number" id="o_sh" min="1" max="72" value="' + esc(c.sessionHours) + '"></div>' +
+    Object.keys(sigKeys()).map(function (k) { return '<div class="full"><label class="f">' + sigKeys()[k] +' <span class="muted tiny">(1 คน/บรรทัด: ชื่อ | ตำแหน่ง/บทบาท | หน่วยงาน)</span></label><textarea id="o_s_' + k + '" rows="3">' + esc(sigText(k)) + '</textarea></div>'; }).join('') +
+    '</div><div class="mt"><button class="btn pri" data-act="set.saveorg">บันทึก</button></div></div>';
+}
+A.acts['set.saveorg'] = function () {
+  var sg = Object.assign({}, T.st.config.signers); Object.keys(sigKeys()).forEach(function (k) { sg[k] = A.$('#o_s_' + k).value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); return { name: p[0] || '', label: p[1] || '', title: p[2] || '' }; }); });
+  var patch = { orgName: A.$('#o_org').value.trim(), divisionGEN: A.$('#o_dg').value.trim(), divisionB150: A.$('#o_db').value.trim(), staff: A.csv(A.$('#o_staff').value), methods: A.csv(A.$('#o_meth').value), greenVerifier: A.$('#o_gv').value.trim(), openView: A.$('#o_ov').value === '1', sessionHours: +A.$('#o_sh').value, signers: sg };
+  A.api('saveSettings', patch).then(function () { return A.api('bootstrap'); }).then(function (b) { S.boot = b; A.toast('บันทึกแล้ว'); A.route(); });
+};
+
+/* ---- อาคาร/หน่วยงาน ---- */
+function areasH() {
+  var base = ['อาคารทั่วไป', 'อาคารศรีสวรินทิรานุสรณ์ ๑๕๐ ปี'].map(function (n) { return '<tr><td>' + n + '</td><td class="small muted">อาคารหลัก</td><td></td><td><span class="chip g">ใช้งาน</span></td><td></td></tr>'; }).join('');
+  var rows = (T.st.areas || []).map(function (a) { return '<tr' + (a.active ? '' : ' style="opacity:.55"') + '><td>' + esc(a.name) + '</td><td>' + esc(a.short) + '</td><td>' + esc(a.division) + '</td><td>' + (a.active ? '<span class="chip g">ใช้งาน</span>' : '<span class="chip n">ซ่อน</span>') + '</td><td class="noprint"><button class="btn sm" data-act="set.aedit" data-id="' + a.id + '">แก้ไข</button></td></tr>'; }).join('');
+  return '<div class="card pad"><div class="row"><h3>อาคาร/หน่วยงาน</h3><span class="grow"></span><button class="btn pri" data-act="set.aedit">+ เพิ่มอาคาร/หน่วยงาน</button></div>' +
+    '<div class="howto mt"><b>หลังเพิ่มแล้ว ให้ตั้งค่าต่อ</b><ol><li>แท็บ <b>พื้นที่ตรวจ</b> เพิ่มห้อง/จุดของหน่วยงานนั้น</li><li>แท็บ <b>ปีแผนงาน</b> สร้างแผน</li><li>แท็บ <b>ผู้ใช้และสิทธิ์</b> ให้สิทธิ์ผู้บันทึกข้อมูล (คนเดิมจะยังไม่ได้สิทธิ์อาคารใหม่)</li><li>ถ้ามีงานสวน เพิ่มที่แท็บ <b>กิจกรรมพื้นที่สีเขียว</b> (หน่วยงานนี้จะมีใบ 5.4.1 ของตัวเอง) และตั้งผู้ลงนามที่แท็บ <b>ข้อมูลหน่วยงาน</b></li></ol></div>' +
+    '<div class="tblwrap mt"><table class="t"><thead><tr><th>ชื่อ</th><th>ชื่อย่อ</th><th>ฝ่าย/หน่วยงานในแบบฟอร์ม</th><th>สถานะ</th><th></th></tr></thead><tbody>' + base + rows + '</tbody></table></div></div>';
+}
+A.acts['set.aedit'] = function (el) {
+  var id = el && el.getAttribute('data-id'), a = id ? T.st.areas.filter(function (x) { return x.id === id; })[0] : { name: '', short: '', division: '', active: true };
+  A.modal({ title: id ? 'แก้ไขอาคาร/หน่วยงาน' : 'เพิ่มอาคาร/หน่วยงาน', body: '<label class="f">ชื่อเต็ม</label><input id="ar_n" value="' + esc(a.name) + '"><label class="f mt">ชื่อย่อ (แสดงบนปุ่ม)</label><input id="ar_s" value="' + esc(a.short) + '"><label class="f mt">ฝ่าย/หน่วยงานที่แสดงในแบบฟอร์ม (ไม่บังคับ)</label><input id="ar_d" value="' + esc(a.division) + '"><label class="f mt">ผู้ตรวจสอบงานสวน (คั่นด้วย , · เว้นว่าง = ใช้รายชื่อโรงพยาบาล)</label><input id="ar_st" value="' + esc((a.staff || []).join(', ')) + '"><label class="f mt">ผู้ทวนสอบงานสวน (ค่าเริ่มต้น)</label><input id="ar_v" value="' + esc(a.greenVerifier || '') + '"><label class="row mt" style="cursor:pointer"><input type="checkbox" id="ar_a"' + (a.active ? ' checked' : '') + '> ใช้งาน (เอาออก = ซ่อน ข้อมูลเดิมยังอยู่)</label>', actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      A.api('saveArea', { id: id || '', name: A.$('#ar_n', bk).value, short: A.$('#ar_s', bk).value, division: A.$('#ar_d', bk).value, staff: A.$('#ar_st', bk).value, greenVerifier: A.$('#ar_v', bk).value, active: A.$('#ar_a', bk).checked })
+        .then(function () { return A.api('bootstrap'); }).then(function (b) { S.boot = b; c(); A.toast('บันทึกแล้ว'); A.route(); });
+    } }] });
+};
+
+/* ---- users ---- */
+var ROLE_TH = { admin: 'ผู้ดูแลระบบ', editor: 'ผู้บันทึกข้อมูล', viewer: 'ผู้ชมอย่างเดียว' };
+var SYS = { pest: ['①', 'แผนควบคุมสัตว์พาหะ & ผลตรวจร่องรอย'], work: ['②', 'งานป้องกันและกำจัด (แผนเข้ากำจัด/บันทึกการเข้า/ติดตามแก้ไข)'], green: ['③', 'พื้นที่สีเขียว'] };
+function permCell(u) {
+  if (u.role === 'admin') return '<span class="small">ทุกระบบ · ทุกอาคาร</span>';
+  if (u.role !== 'editor') return '<span class="small muted">ดูอย่างเดียว</span>';
+  var p = u.perms || { sys: [], scopes: [] };
+  return Object.keys(SYS).map(function (k) { return '<span class="chip ' + (p.sys.indexOf(k) >= 0 ? 'b' : 'n') + '" title="' + SYS[k][1] + '" style="' + (p.sys.indexOf(k) >= 0 ? '' : 'opacity:.35;text-decoration:line-through') + '">' + SYS[k][0] + '</span>'; }).join(' ') +
+    ' <span class="small">' + p.scopes.map(function (x) { return A.SCOPE_S[x]; }).join(' / ') + '</span>';
+}
+function usersH() {
+  var me = S.boot.user.code;
+  var rows = T.st.users.map(function (u) { return '<tr' + (u.active ? '' : ' style="opacity:.55"') + '><td class="b">' + esc(u.code) + '</td><td>' + esc(u.name) + (u.code === me ? ' <span class="chip n tiny">คุณ</span>' : '') + (u.note ? '<div class="tiny muted">' + esc(u.note) + '</div>' : '') + '</td><td><span class="chip ' + (u.role === 'admin' ? 'r' : u.role === 'editor' ? 'b' : 'n') + '">' + A.ROLE_TH[u.role] + '</span></td><td>' + permCell(u) + '</td><td>' + (u.hasPin ? '<span class="chip g">ตั้งแล้ว</span>' : '<span class="muted small">—</span>') + '</td><td>' + (u.active ? '<span class="chip g">ใช้งาน</span>' : '<span class="chip n">ปิด</span>') + '</td><td class="noprint nowrap"><button class="btn sm" data-act="set.uedit" data-id="' + esc(u.code) + '">แก้ไข / ตั้ง PIN</button> ' + (u.code === me ? '' : '<button class="btn sm danger" data-act="set.udel" data-id="' + esc(u.code) + '">ลบ</button>') + '</td></tr>'; }).join('');
+  var open = T.st.config.openView;
+  return '<div class="card pad"><div class="row"><h3>ผู้ใช้และสิทธิ์</h3><span class="grow"></span><button class="btn" data-act="set.uedit" data-role="viewer">+ ผู้ชม</button><button class="btn pri" data-act="set.uedit" data-role="editor">+ เพิ่มผู้บันทึกข้อมูล</button></div>' +
+    '<div class="howto mt"><b>ขั้นตอนให้เจ้าหน้าที่บันทึกข้อมูลได้</b><ol><li>กด <b>+ เพิ่มผู้บันทึกข้อมูล</b> กรอกรหัสเจ้าหน้าที่ 7 หลักและชื่อ</li><li>เลือก <b>ระบบ</b> (① ② ③) และ <b>อาคาร</b> ที่ให้บันทึกได้</li><li>ตั้ง <b>PIN</b> 4–8 หลัก แล้วแจ้งรหัส + PIN ให้เจ้าตัว</li><li>เจ้าตัวกด “เข้าสู่ระบบด้วยรหัสอื่น” (หรือออกจากระบบ) แล้วเข้าใหม่ด้วยรหัส + PIN</li></ol>' +
+    '<p class="small muted" style="margin:6px 0 0">รหัสที่ไม่ได้อยู่ในตารางนี้ ' + (open ? '<b>เข้าดูได้อย่างเดียว</b>' : '<b>เข้าไม่ได้</b>') + ' (เปลี่ยนได้ที่ ตั้งค่าระบบ › ข้อมูลหน่วยงาน) · กรอก PIN ผิด 5 ครั้งล็อก 15 นาที · ตั้ง PIN ใหม่/ปิดใช้งาน = เครื่องที่ล็อกอินค้างไว้ออกจากระบบทันที</p></div>' +
+    '<div class="tblwrap mt"><table class="t"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>บทบาท</th><th>บันทึกได้</th><th>PIN</th><th>สถานะ</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="7" class="empty">ยังไม่มีผู้ใช้</td></tr>') + '</tbody></table></div></div>';
+}
+A.acts['set.uedit'] = function (el) {
+  var id = el && el.getAttribute('data-id'), nr = (el && el.getAttribute('data-role')) || 'editor';
+  var u = id ? T.st.users.filter(function (x) { return x.code === id; })[0] : { code: '', name: '', role: nr, active: true, hasPin: false, note: '', perms: { sys: ['pest', 'work', 'green'], scopes: Object.keys(A.SCOPE_S) } };
+  var p = u.role === 'editor' && u.perms ? u.perms : { sys: ['pest', 'work', 'green'], scopes: Object.keys(A.SCOPE_S) };
+  var roleDesc = { viewer: 'ดูและพิมพ์ ไม่ต้องมี PIN', editor: 'บันทึกเฉพาะระบบ/อาคารที่เลือก', admin: 'ทุกอย่าง + จัดการผู้ใช้และตั้งค่า' };
+  A.modal({ title: id ? 'แก้ไขผู้ใช้ ' + id : 'เพิ่มผู้ใช้', wide: true, body:
+    '<div class="fg"><div><label class="f">รหัสเจ้าหน้าที่ (7 หลัก)</label><input id="u_c" type="text" inputmode="numeric" maxlength="7" value="' + esc(u.code) + '"' + (id ? ' disabled' : '') + '></div>' +
+    '<div><label class="f">ชื่อ-นามสกุล</label><input id="u_n" type="text" value="' + esc(u.name) + '"></div></div>' +
+    '<label class="f mt">บทบาท</label><div class="rolecards">' + ['viewer', 'editor', 'admin'].map(function (r) { return '<label><input type="radio" name="u_r" value="' + r + '"' + (u.role === r ? ' checked' : '') + '><b>' + A.ROLE_TH[r] + '</b><small>' + roleDesc[r] + '</small></label>'; }).join('') + '</div>' +
+    '<div id="u_perm"><label class="f mt">ให้บันทึกระบบไหน</label><div class="perm-grid">' + Object.keys(SYS).map(function (k) { return '<label><input type="checkbox" name="u_sys" value="' + k + '"' + (p.sys.indexOf(k) >= 0 ? ' checked' : '') + '><span><b>' + SYS[k][0] + '</b> ' + SYS[k][1] + '</span></label>'; }).join('') + '</div>' +
+    '<label class="f mt">อาคาร</label><div class="perm-grid">' + Object.keys(A.SCOPE_S).map(function (k) { return '<label><input type="checkbox" name="u_sc" value="' + k + '"' + (p.scopes.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + A.SCOPE[k] + '</span></label>'; }).join('') + '</div>' +
+    '<p class="tiny muted">ตัวอย่าง: คนสวน = ③ อาคารทั่วไป · บริษัทกำจัดแมลงอาคาร 150 ปี = ① ② อาคาร 150 ปี</p></div>' +
+    '<div id="u_pinbox"><label class="f mt">' + (u.hasPin ? 'ตั้ง PIN ใหม่ (เว้นว่าง = ใช้ PIN เดิม)' : 'PIN ตัวเลข 4–8 หลัก <span style="color:var(--red)">*</span>') + '</label><div class="row"><input id="u_p" type="text" inputmode="numeric" maxlength="8" autocomplete="off" style="letter-spacing:.2em;width:160px"><button class="btn sm" type="button" id="u_gen">สุ่ม PIN</button></div></div>' +
+    '<div class="fg mt"><div><label class="f">หมายเหตุ (เช่น หน่วยงาน/บริษัท)</label><input id="u_note" type="text" value="' + esc(u.note || '') + '"></div><div><label class="f">สถานะ</label><label class="row" style="min-height:34px;cursor:pointer"><input type="checkbox" id="u_a"' + (u.active ? ' checked' : '') + '> เปิดใช้งาน (เข้าสู่ระบบได้)</label></div></div>' +
+    '<p class="tiny muted">ระบบเก็บ PIN แบบเข้ารหัส หลังบันทึกจะไม่มีใครดู PIN ได้อีก — จดหรือแจ้งเจ้าตัวก่อนกดบันทึก</p>',
+    onOpen: function (bk) {
+      function sync() { var r = (A.$('input[name=u_r]:checked', bk) || {}).value; A.$('#u_perm', bk).hidden = r !== 'editor'; A.$('#u_pinbox', bk).hidden = r === 'viewer' && !u.hasPin; }
+      A.$$('input[name=u_r]', bk).forEach(function (x) { x.addEventListener('change', sync); }); sync();
+      A.$('#u_gen', bk).addEventListener('click', function () { var s = ''; for (var i = 0; i < 6; i++) s += Math.floor(Math.random() * 10); A.$('#u_p', bk).value = s; });
+      A.$('#u_c', bk).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 7); });
+    },
+    actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      var role = (A.$('input[name=u_r]:checked', bk) || {}).value;
+      var o = { code: A.$('#u_c', bk).value.trim(), name: A.$('#u_n', bk).value.trim(), role: role, active: A.$('#u_a', bk).checked, note: A.$('#u_note', bk).value.trim() };
+      if (!/^\d{7}$/.test(o.code)) return A.toast('รหัสเจ้าหน้าที่ต้องเป็นตัวเลข 7 หลัก', 'err');
+      if (!o.name) return A.toast('กรุณากรอกชื่อ', 'err');
+      if (role === 'editor') o.perms = { sys: A.$$('input[name=u_sys]:checked', bk).map(function (x) { return x.value; }), scopes: A.$$('input[name=u_sc]:checked', bk).map(function (x) { return x.value; }) };
+      if (role === 'editor' && (!o.perms.sys.length || !o.perms.scopes.length)) return A.toast('เลือกอย่างน้อย 1 ระบบ และ 1 อาคาร', 'err');
+      var pin = A.$('#u_p', bk).value.trim(); if (pin) o.pin = pin;
+      if (role !== 'viewer' && !pin && !u.hasPin) return A.toast('ผู้บันทึกข้อมูล/ผู้ดูแลระบบต้องตั้ง PIN', 'err');
+      A.api('saveUser', o).then(function (l) {
+        T.st.users = l; c(); draw();
+        if (pin) A.modal({ title: 'บันทึกแล้ว — แจ้งข้อมูลนี้ให้เจ้าตัว', body: '<div class="tc" style="font-size:16px">รหัสเจ้าหน้าที่ <b style="font-size:22px;letter-spacing:.15em">' + esc(o.code) + '</b><br>PIN <b style="font-size:22px;letter-spacing:.2em">' + esc(pin) + '</b><p class="small muted">' + esc(A.permText({ role: role, perms: o.perms })) + '</p><p class="tiny muted">หน้าต่างนี้ปิดแล้วจะดู PIN ไม่ได้อีก</p></div>' });
+        else A.toast('บันทึกแล้ว');
+      });
+    } }] });
+};
+A.acts['set.udel'] = function (el) { var id = el.getAttribute('data-id'); A.confirm('ลบผู้ใช้รหัส ' + id + '?', 'ลบ', true).then(function (ok) { if (ok) A.api('deleteUser', id).then(function (l) { T.st.users = l; draw(); }); }); };
+
+/* ---- access log ---- */
+var ACC = { ok: ['สำเร็จ', 'g'], fail: ['PIN ผิด', 'a'], locked: ['ถูกล็อก', 'r'], denied: ['ไม่มีสิทธิ์', 'r'], inactive: ['ถูกปิด', 'n'] };
+function accessH() {
+  var l = T.access || [];
+  var rows = l.map(function (r) { var a = ACC[r.result] || [r.result, 'n']; return '<tr><td class="nowrap tiny">' + esc(String(r.at).replace('T', ' ').slice(0, 19)) + '</td><td class="b">' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td class="small">' + esc(ROLE_TH[r.role] || '') + '</td><td><span class="chip ' + a[1] + '">' + a[0] + '</span></td></tr>'; }).join('');
+  var bad = l.filter(function (r) { return r.result !== 'ok'; }).length;
+  return '<div class="card pad"><div class="row"><h3>ประวัติการเข้าใช้ (200 ครั้งล่าสุด)</h3><span class="grow"></span>' + (bad ? '<span class="chip a">ไม่สำเร็จ ' + bad + ' ครั้ง</span>' : '') + '</div><div class="tblwrap mt" style="max-height:65vh;overflow:auto"><table class="t"><thead><tr><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>สิทธิ์</th><th>ผล</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="empty">ยังไม่มีประวัติ</td></tr>') + '</tbody></table></div></div>';
+}
+
+/* ---- plans ---- */
+function plansH() {
+  var rows = S.boot.plans.slice().sort(function (a, b) { return a.scope + b.startYM < b.scope + a.startYM ? 1 : -1; }).map(function (p) { return '<tr><td>' + esc(A.SCOPE_S[p.scope]) + '</td><td>' + esc(p.label) + '</td><td>' + A.ym.long(p.startYM) + ' – ' + A.ym.long(A.ym.add(p.startYM, 11)) + '</td><td class="muted tiny">' + esc(p.planKey) + '</td></tr>'; }).join('');
+  var last = {}; S.boot.plans.forEach(function (p) { if (!last[p.scope] || p.startYM > last[p.scope].startYM) last[p.scope] = p; });
+  return '<div class="card pad"><h3>ปีแผนงานป้องกัน/ควบคุมสัตว์พาหะ</h3><div class="tblwrap"><table class="t"><thead><tr><th>อาคาร</th><th>ชื่อแผน</th><th>ช่วงเวลา</th><th>รหัส</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+    '<div class="card pad mt"><h3>สร้างแผนปีใหม่</h3><div class="fg mt"><div><label class="f">อาคาร</label><select id="p_s" data-chg="set.ps">' + A.opts(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }), T.uscope) + '</select></div><div><label class="f">เดือนเริ่มต้น</label><select id="p_m">' + A.opts(A.TH_M.map(function (m, i) { return [i + 1, m]; }), T.uscope === 'GEN' ? 10 : 2) + '</select></div><div><label class="f">ปี พ.ศ. เริ่มต้น</label><input type="number" id="p_y" value="' + (last[T.uscope] ? A.ym.parse(last[T.uscope].startYM).y + 1 : S.boot.today.ym.slice(0, 4)) + '"></div><div><label class="f">คัดลอกตารางจากแผน</label><select id="p_c"><option value="">— เริ่มว่าง —</option>' + A.opts(A.plansOf(T.uscope).map(function (p) { return [p.planKey, p.label]; }), last[T.uscope] ? last[T.uscope].planKey : '') + '</select></div><div class="full"><label class="f">ชื่อแผน (ไม่บังคับ)</label><input id="p_l"></div></div><p class="small muted">การคัดลอกจะนำตารางสัปดาห์เข้าดำเนินการ ทีม ผู้รับผิดชอบ และวิธีกำจัดมาเป็นค่าตั้งต้น โดยทุกเดือนมีสถานะ “ตามแผน”</p><button class="btn pri" data-act="set.newplan">สร้างแผน</button></div>';
+}
+A.chg['set.ps'] = function (el) { T.uscope = el.value; draw(); };
+A.acts['set.newplan'] = function () {
+  var ym = A.$('#p_y').value + '-' + A.pad(+A.$('#p_m').value);
+  A.api('createPlan', T.uscope, ym, A.$('#p_l').value.trim(), A.$('#p_c').value || null).then(function () { return A.api('bootstrap'); }).then(function (b) { S.boot = b; A.toast('สร้างแผนแล้ว'); A.route(); });
+};
+
+/* ---- green activities ---- */
+function ruleTxt(r) { r = r || {}; if (r.type === 'weekly') return 'ทุก' + (r.days || []).map(function (d) { return A.TH_D[d]; }).join('/'); if (r.type === 'monthly') return 'วันที่ ' + (r.dates || r.days || []).join(','); return RULE[r.type] || ''; }
+function greenH() {
+  var h = '<div class="card pad"><div class="row"><h3>กิจกรรมพื้นที่สีเขียว (แบบ 5.4.1)</h3><span class="grow"></span><button class="btn pri" data-act="set.gedit">+ เพิ่มกิจกรรม</button></div><p class="small muted">กฎใช้สำหรับปุ่ม “สร้างแผนเดือนนี้” ในหน้าพื้นที่สีเขียว</p>';
+  Object.keys(A.GROUPS).forEach(function (g) {
+    var rows = T.acts.filter(function (a) { return a.group === g; }).map(function (a) { return '<tr><td class="muted tiny">' + a.id + '</td><td>' + esc(a.name) + A.areaChip(a.scope) + '</td><td>' + esc(ruleTxt(a.rule)) + '</td><td class="noprint"><button class="btn sm" data-act="set.gedit" data-id="' + a.id + '">แก้ไข</button> <button class="btn sm danger" data-act="set.gdel" data-id="' + a.id + '">ลบ</button></td></tr>'; }).join('');
+    h += '<h4 class="mt">' + A.GROUPS[g] + '</h4><div class="tblwrap"><table class="t"><tbody>' + (rows || '<tr><td class="empty">ไม่มี</td></tr>') + '</tbody></table></div>';
+  });
+  return h + '</div>';
+}
+A.acts['set.gedit'] = function (el) {
+  var id = el && el.getAttribute('data-id'), a = id ? T.acts.filter(function (x) { return x.id === id; })[0] : { group: 'weekly', name: '', scope: 'GEN', rule: { type: 'manual' } };
+  var r = a.rule || { type: 'manual' };
+  A.modal({ title: id ? 'แก้ไขกิจกรรม' : 'เพิ่มกิจกรรม', body: '<label class="f">ชื่อกิจกรรม/พื้นที่</label><input id="g_n" value="' + esc(a.name) + '"><label class="f">กลุ่มงาน</label><select id="g_g"' + (id ? ' disabled' : '') + '>' + A.opts(Object.keys(A.GROUPS).map(function (k) { return [k, A.GROUPS[k]]; }), a.group) + '</select><label class="f">อาคาร</label><select id="g_s">' + A.opts(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }), a.scope) + '</select><label class="f">กฎสร้างแผน</label><select id="g_r">' + A.opts(Object.keys(RULE).map(function (k) { return [k, RULE[k]]; }), r.type) + '</select><label class="f">วัน (weekly: 0=อาทิตย์ … 6=เสาร์ · monthly: วันที่ 1-31 คั่นด้วย ,)</label><input id="g_d" value="' + esc((r.dates || r.days || []).join(',')) + '">', actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) {
+      var t = A.$('#g_r', bk).value, days = A.csv(A.$('#g_d', bk).value).map(Number).filter(function (n) { return !isNaN(n); }), rule = { type: t };
+      if (t === 'weekly') rule.days = days; if (t === 'monthly') rule.dates = days;
+      var o = { id: id || '', name: A.$('#g_n', bk).value.trim(), group: A.$('#g_g', bk).value, scope: A.$('#g_s', bk).value, rule: rule };
+      A.api('saveGreenActivity', o).then(function (l) { T.acts = l; c(); draw(); A.toast('บันทึกแล้ว'); });
+    } }] });
+};
+A.acts['set.gdel'] = function (el) { var id = el.getAttribute('data-id'); A.confirm('ลบกิจกรรมนี้ออกจากรายการ? (ข้อมูลผลเดิมยังอยู่ในชีต)', 'ลบ', true).then(function (ok) { if (ok) A.api('deleteGreenActivity', id).then(function (l) { T.acts = l; draw(); }); }); };
+
+/* ---- units ---- */
+function unitsH() {
+  var us = T.units.filter(function (u) { return u.scope === T.uscope; });
+  var rows = us.map(function (u) { return '<tr><td class="muted tiny">' + u.id + '</td><td>' + esc(u.group || '') + '</td><td>' + esc(u.floor || '') + '</td><td>' + esc(u.name) + '</td><td class="noprint"><button class="btn sm" data-act="set.uedit2" data-id="' + u.id + '">แก้ไข</button> <button class="btn sm danger" data-act="set.udel2" data-id="' + u.id + '">ลบ</button></td></tr>'; }).join('');
+  return '<div class="card pad"><div class="row"><h3>พื้นที่ตรวจร่องรอย (' + us.length + ' จุด)</h3><span class="grow"></span><select data-chg="set.us">' + A.opts(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }), T.uscope) + '</select><button class="btn pri" data-act="set.uedit2">+ เพิ่มพื้นที่</button></div><div class="tblwrap" style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>รหัส</th><th>ส่วน/อาคาร</th><th>ชั้น</th><th>ชื่อพื้นที่</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="empty">ยังไม่มีพื้นที่ — เพิ่มเพื่อให้ใช้ฟอร์มตรวจร่องรอยได้</td></tr>') + '</tbody></table></div></div>';
+}
+A.chg['set.us'] = function (el) { T.uscope = el.value; draw(); };
+A.acts['set.uedit2'] = function (el) {
+  var id = el && el.getAttribute('data-id'), u = id ? T.units.filter(function (x) { return x.id === id; })[0] : { scope: T.uscope, group: '', floor: '', name: '' };
+  A.modal({ title: id ? 'แก้ไขพื้นที่' : 'เพิ่มพื้นที่', body: '<label class="f">ชื่อพื้นที่/ห้อง</label><input id="un_n" value="' + esc(u.name) + '"><label class="f">ส่วน/อาคาร</label><input id="un_g" value="' + esc(u.group || '') + '"><label class="f">ชั้น</label><input id="un_f" value="' + esc(u.floor || '') + '"><label class="f">อาคาร</label><select id="un_s"' + (id ? ' disabled' : '') + '>' + A.opts(Object.keys(A.SCOPE_S).map(function (k) { return [k, A.SCOPE_S[k]]; }), u.scope) + '</select>', actions: [
+    { label: 'ยกเลิก', fn: function (c) { c(); } },
+    { label: 'บันทึก', cls: 'pri', fn: function (c, bk) { A.api('saveUnit', Object.assign({}, u, { name: A.$('#un_n', bk).value.trim(), group: A.$('#un_g', bk).value.trim(), floor: A.$('#un_f', bk).value.trim(), scope: A.$('#un_s', bk).value })).then(function () { return A.api('getUnits', null); }).then(function (l) { T.units = l; c(); draw(); A.toast('บันทึกแล้ว'); }); } }] });
+};
+A.acts['set.udel2'] = function (el) { var id = el.getAttribute('data-id'); A.confirm('ลบพื้นที่นี้? (ข้อมูลตรวจเดิมยังอยู่ในชีต)', 'ลบ', true).then(function (ok) { if (ok) A.api('deleteUnit', id).then(function () { return A.api('getUnits', null); }).then(function (l) { T.units = l; draw(); }); }); };
+
+/* ---- audit ---- */
+function auditH() {
+  var rows = (T.audit || []).map(function (r) { return '<tr><td class="nowrap tiny">' + esc(String(r.at).replace('T', ' ').slice(0, 19)) + '</td><td class="tiny">' + esc(r.user) + '</td><td><span class="chip n">' + esc(r.action) + '</span></td><td class="small">' + esc(r.detail) + '</td></tr>'; }).join('');
+  return '<div class="card pad"><h3>ประวัติการแก้ไข (150 รายการล่าสุด)</h3><div class="tblwrap" style="max-height:65vh;overflow:auto"><table class="t"><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>รายละเอียด</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">ยังไม่มีประวัติ</td></tr>') + '</tbody></table></div></div>';
+}
+})();
+</script>

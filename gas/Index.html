@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= title ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<?!= include('Styles'); ?>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="เมนูหลัก">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4C10 4 5 9 5 15c0 1.5.4 2.8 1 4 1.2-4 4-7 8-9-3.5 3-5.5 6-6.3 10 .9.4 1.9.6 3 .6 6 0 9.3-5 9.3-12.6z"/></svg>
+      </div>
+      <div><b>ระบบบริหารจัดการสิ่งแวดล้อม</b><small>รพ.สมเด็จพระบรมราชเทวี ณ ศรีราชา<br>สำนักงานสีเขียว</small></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <div>
+    <nav class="mnav" id="mnav" aria-label="เมนูหลัก (มือถือ)"></nav>
+    <main class="main" id="main"><div class="loading"><div class="spin"></div>กำลังโหลดระบบ…</div></main>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modalroot"></div>
+<?!= include('ScriptCore'); ?>
+<?!= include('ScriptDash'); ?>
+<?!= include('ScriptPest'); ?>
+<?!= include('ScriptWork'); ?>
+<?!= include('ScriptGreen'); ?>
+<?!= include('ScriptSettings'); ?>
+<script>window.INITIAL_VIEW = '<?= initialView ?>'; if (window.INITIAL_VIEW && !location.hash) location.hash = '#/' + (window.INITIAL_VIEW === 'dash' ? '' : window.INITIAL_VIEW); window.A.start();</script>
+</body>
+</html>
